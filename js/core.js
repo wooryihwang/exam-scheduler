@@ -332,7 +332,60 @@
       const score = unplaced.length * 1e7 + ev.cost;
       if (!best || score < best.score) best = { score, tt, unplaced, ...ev };
     }
+    orderDayPeriods(best.tt, ttIn, avail, students.length, subStu, opt);
     return { timetable: best.tt, unplaced: best.unplaced, perDay, over: best.over, worst: best.worst };
+  }
+
+  /** 국어·영어·수학·사회·과학 계열 과목인가 (이름으로 판단) */
+  const CORE_RE = /국어|문학|화법|독서|작문|언어와\s*매체|영어|수학|대수|미적분|확률과\s*통계|기하|사회|한국사|역사|세계사|동아시아|지리|경제|정치|법과|윤리|사상|과학|물리|화학|생명|지구|역학|물질|에너지|세포|대사|천문|융합과학/;
+  // 제2외국어(중국어 등 '국어'가 들어간 이름)·정보 계열·예체능·교양은 제외
+  const NONCORE_RE = /중국어|일본어|독일어|프랑스어|스페인어|러시아어|아랍어|베트남어|한문|데이터\s*과학|인공지능|정보|프로그래밍|체육|스포츠|음악|미술|기술|가정|교양|진로/;
+  const isCoreSubject = (name) => { const n = onlySubject(name); return CORE_RE.test(n) && !NONCORE_RE.test(n); };
+  /**
+   * 하루 안에서 시험 교시 순서 정하기 (자동 편성 마지막 단계, 사용자가 편성해 둔 과목이 있는 날은 그대로)
+   *  1) 마지막 교시: 국어·영어·수학·사회·과학 계열 → 그다음 응시 학생이 가장 많은 교시 (마지막까지 시험공부하게)
+   *  2) 하루 두 번 시험이면 1·3교시로 벌림 (2교시에 공부)
+   *  3) 2·3학년: 바로 이어지는 두 교시를 함께 보는 학생이 가장 적게 (선택과목이 많은 교시를 1·3교시로, 중간에 공부 시간)
+   */
+  function orderDayPeriods(tt, ttIn, avail, nStu, subStu, opt = {}) {
+    const N = Math.max(1, nStu);
+    const userDays = new Set(Object.keys(ttIn || {}).filter((k) => (ttIn[k] || []).some(Boolean)).map((k) => parseSlotKey(k)[0]));
+    const days = [...new Set(avail.map((a) => a.d))];
+    const studs = (cell) => { const set = new Set(); for (const s of cell) for (const i of subStu.get(s) || []) set.add(i); return set; };
+    const coreShare = (cell, set) => { if (!set.size) return 0; const c = new Set(); for (const s of cell) if (isCoreSubject(s)) for (const i of subStu.get(s) || []) c.add(i); return c.size / set.size; };
+    const spread = opt.grade !== 1; // 3) 은 2·3학년(학년을 모르면 함께)
+    for (const d of days) {
+      if (userDays.has(d)) continue;
+      const ps = avail.filter((a) => a.d === d).map((a) => a.p).sort((a, b) => a - b);
+      const cells = ps.map((p) => tt[slotKey(d, p)] || []).filter((c) => c.length);
+      if (cells.length < 1 || ps.length < 2) continue;
+      const info = cells.map((c) => { const set = studs(c); return { c, set, core: coreShare(c, set) >= 0.5 }; });
+      let best = null;
+      const pick = (chosen, used) => {
+        if (chosen.length === info.length) {
+          const pairs = chosen.map((p, k) => ({ p, x: info[k] })).sort((a, b) => a.p - b.p);
+          const last = pairs[pairs.length - 1].x;
+          let sc = 0;
+          if (last.core) sc += 1000;                                            // 1) 국영수사과를 마지막에
+          sc += 200 * (last.set.size / N);                                      // 1-2) 많은 학생이 보는 시험을 마지막에
+          if (pairs.length === 2 && pairs[0].p === 1 && pairs[1].p === 3) sc += 800; // 2) 두 번이면 1·3교시
+          if (spread) for (let k = 1; k < pairs.length; k++) {                  // 3) 이어지는 교시를 함께 보는 학생 수
+            if (pairs[k].p !== pairs[k - 1].p + 1) continue;
+            let both = 0; for (const i of pairs[k].x.set) if (pairs[k - 1].x.set.has(i)) both++;
+            sc -= 600 * (both / N);
+          }
+          sc -= 5 * pairs.reduce((t, q) => t + q.p, 0);                         // 같으면 앞 교시
+          if (!best || sc > best.sc) best = { sc, pairs };
+          return;
+        }
+        for (const p of ps) if (!used.has(p)) { used.add(p); chosen.push(p); pick(chosen, used); chosen.pop(); used.delete(p); }
+      };
+      pick([], new Set());
+      if (!best) continue;
+      for (const p of ps) delete tt[slotKey(d, p)];
+      for (const { p, x } of best.pairs) tt[slotKey(d, p)] = x.c;
+    }
+    return tt;
   }
 
   /** 시간표 확정 가능 여부 (CompleteTimeTable) */
@@ -1539,7 +1592,7 @@
     cmp, val, studentKey, slotKey, parseSlotKey, onlySubject, roomLabel, studentNo, minutesOf,
     parseNeis, buildBase, buildRooms, mergeRooms, isRoomUsable, isExtraRoom, isClassRoom,
     buildStudents, subjectStudentSets, canSameTime, findSameTimeCombos,
-    ttCell, remainingSubjects, duplicateSubjects, candidateSubjects, dayDistribution, cellStatus, validateTimetable, autoTimetable,
+    ttCell, remainingSubjects, duplicateSubjects, candidateSubjects, dayDistribution, cellStatus, validateTimetable, autoTimetable, orderDayPeriods, isCoreSubject,
     subjectBanMap, examSlots, studySlots, placeSlots, slotInfo, parseCell, waitCell, homeCell, homeSize, moreCell, VOID_CELL, slotPlacementStatus, cellCap, refitSections, slotRoster, studentIndex, unplacedHomes, balanceMoves, placementIssues, unplacedBans, classNoOfRoom,
     autoPlaceSlot, fitWaits, roomsApart, roomSegments, pruneHistory, examTitleFor, HISTORY_MAX_BYTES, canUseExtra, buildSeating,
     assignSeatsInOrder, assignSeatsRandom, validateSeating, seatGrid, defaultSeatLayout,

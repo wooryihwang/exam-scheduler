@@ -224,6 +224,28 @@ t('랜덤 좌석 검사 통과 + 고사실 내 중복 없음', () => {
   const g = new Map();
   res.seating.forEach((r) => { const k = r.slot + r.room; if (!g.has(k)) g.set(k, new Set()); assert.ok(!g.get(k).has(r.seat)); g.get(k).add(r.seat); });
 });
+t('자동 편성 교시 순서: 국영수사과 마지막 · 두 번이면 1·3교시 · 2·3학년은 이어지는 교시 겹침 최소', () => {
+  const range = (a, b) => Array.from({ length: b - a }, (_, k) => a + k);
+  const subStu = new Map([
+    ['음악(2)', range(0, 30)], ['공통수학1(4)', range(0, 30)],           // 1일차: 두 과목
+    ['정보(3)', range(0, 10)], ['체육 탐구(2)', range(10, 20)], ['일본어(2)', range(0, 10)], // 2일차: 정보·일본어는 같은 학생
+    ['미술(2)', range(0, 30)], ['영어I(3)', range(0, 30)], ['한문(2)', range(0, 30)],         // 3일차: 영어가 있음
+  ]);
+  const avail = [1, 2, 3].flatMap((d) => [1, 2, 3].map((p) => ({ d, p })));
+  const tt = { '1_1': ['공통수학1(4)'], '1_2': ['음악(2)'], '2_1': ['정보(3)'], '2_2': ['일본어(2)'], '2_3': ['체육 탐구(2)'], '3_1': ['영어I(3)'], '3_2': ['미술(2)'], '3_3': ['한문(2)'] };
+  C.orderDayPeriods(tt, {}, avail, 30, subStu, { grade: 2 });
+  // 1) 국영수사과는 그날 마지막 시험 교시에
+  assert.deepStrictEqual(tt['1_3'], ['공통수학1(4)'], '수학이 마지막(3교시)');
+  assert.deepStrictEqual(tt['3_3'], ['영어I(3)'], '영어가 마지막');
+  // 2) 하루 두 번이면 1·3교시 (2교시 비움)
+  assert.ok(tt['1_1'] && !tt['1_2'], '1일차는 1·3교시: ' + JSON.stringify(tt));
+  // 3) 같은 학생이 보는 정보·일본어는 붙여 두지 않음 (가운데는 다른 학생 과목)
+  assert.deepStrictEqual(tt['2_2'], ['체육 탐구(2)'], '2일차 가운데는 다른 학생 과목: ' + JSON.stringify(tt));
+  // 사용자가 편성해 둔 날은 그대로
+  const kept = { '1_1': ['공통수학1(4)'], '1_2': ['음악(2)'] };
+  C.orderDayPeriods(kept, { '1_1': ['공통수학1(4)'] }, avail, 30, subStu, { grade: 2 });
+  assert.deepStrictEqual(kept, { '1_1': ['공통수학1(4)'], '1_2': ['음악(2)'] });
+});
 t('좌석표: 1번은 왼쪽 위(교탁 쪽), 아래로 차례대로', () => { const g = C.seatGrid(30, 5); assert.strictEqual(g.grid[0][0], 1); assert.strictEqual(g.grid[1][0], 2); assert.strictEqual(g.grid[0][1], 7); assert.strictEqual(g.grid[5][4], 30); });
 t('시간 계산', () => { assert.strictEqual(C.minutesOf('08:50 ~ 9:40'), '50분'); assert.strictEqual(C.studentNo(1, '3반', 7), '10307'); });
 

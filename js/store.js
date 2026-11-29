@@ -763,7 +763,7 @@
       }
       if (!avail.length) return { error: '시험 일자·시간이 입력된 교시가 없습니다. [2. 기초정보]를 확인하세요.' };
       const subs = state.subjects.filter((s) => state.evalSubjects.includes(s.name));
-      const r = C.autoTimetable(subs, S.students(), S.sets(), keep ? state.timetable : {}, avail);
+      const r = C.autoTimetable(subs, S.students(), S.sets(), keep ? state.timetable : {}, avail, { grade: S.currentGrade() });
       state.timetable = r.timetable;
       cleanTT(); commit();
       return r;
