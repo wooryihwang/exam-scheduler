@@ -1009,3 +1009,5 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .slip .tk-school { text-align: center; margin: 1.5mm 0 0; font-size: 9pt; font-weight: 700; color: #475569; letter-spacing: .08em; }
 .page.slips.one .slip .tk-school { font-size: 13pt; margin: 4mm 0 0; }
 .page.slips .slip.ticket .tk-school { margin-top: auto; padding-top: 1.5mm; }
+/* 10-6 수험표: 머리글(교시 등)이 '교…'로 잘리지 않게 */
+.page .ptbl.tk-tbl thead th { text-overflow: clip; padding-left: 0; padding-right: 0; letter-spacing: -.02em; }
