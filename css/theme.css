@@ -996,3 +996,9 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .seat-grid.cards.wide .seat-card .seat-name { font-size: 12pt; letter-spacing: 0; }
 /* 10-4 명렬표: 남는 줄도 같은 높이로 번호만 (잘린 듯 보이지 않게) */
 .page .ptbl.seat-list2 tr.pad td { color: #9aa3af; font-weight: 400; }
+/* 10-6 수험표: 시간이 '09:…'로 잘리지 않게 시간 칸을 넓히고 글자 간격을 좁힘 */
+.page .ptbl.tk-tbl td.time { letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-overflow: clip; padding-left: .3mm; padding-right: .3mm; }
+/* 10-6 수험표: 좁으면 시간은 '~' 뒤에서, 날짜는 그대로 줄을 바꿔 잘리지 않게 */
+.page .ptbl.tk-tbl td.time { white-space: normal; overflow: visible; line-height: 1.12; }
+.page .ptbl.tk-tbl td.day { white-space: normal; overflow: visible; }
+.page .ptbl.tk-tbl td.day .dt { white-space: normal; word-break: keep-all; line-height: 1.1; }

@@ -250,13 +250,13 @@
       if (sl && !r) { cls = 'bad'; subj = '확인 필요'; room = '-'; }
       else if (r && r.subject !== '미응시') { cls = 'exam'; subj = C.onlySubject(r.subject); room = r.room + (r.special ? '(별)' : ''); seat = r.seat != null ? String(r.seat) : ''; }
       else if (r) room = r.room;
-      return `<tr class="${cls} ${pi === 0 && di > 0 ? 'day-top' : ''}">${pi === 0 ? `<td class="day" rowspan="${periods.length}"><div class="d">${d}일차</div><div class="dt">${h(U.fmtDateShort(st().dates[d - 1]))}</div></td>` : ''}<td class="per">${p}</td><td class="time">${h(time || '-')}</td><td class="subj">${h(subj)}</td><td class="room">${h(room)}</td><td class="seat">${st().out.slipSeat ? h(seat) : ''}</td></tr>`;
+      return `<tr class="${cls} ${pi === 0 && di > 0 ? 'day-top' : ''}">${pi === 0 ? `<td class="day" rowspan="${periods.length}"><div class="d">${d}일차</div><div class="dt">${h(U.fmtDateShort(st().dates[d - 1]))}</div></td>` : ''}<td class="per">${p}</td><td class="time">${time ? h(time).replace('~', '~<wbr>') : '-'}</td><td class="subj">${h(subj)}</td><td class="room">${h(room)}</td><td class="seat">${st().out.slipSeat ? h(seat) : ''}</td></tr>`;
     }).join('')).join('');
     return `<div class="slip ticket">
       <div class="tk-bar"></div>
       <div class="tk-head">${schoolLine()}<span class="tk-title">${h(S.title())}</span> <span class="tk-suffix">수험표</span></div>
       <div class="tk-id"><span><small>학번</small><b class="acc">${C.studentNo(x.grade, x.ban, x.num)}</b></span><span><small>성명</small><b>${h(x.name)}</b></span>${S.isIndustry(x) ? '<span class="ind-tag">위탁학생</span>' : ''}</div>
-      <table class="ptbl tk-tbl"><colgroup><col style="width:13%"><col style="width:8%"><col style="width:20%"><col style="width:31%"><col style="width:20%"><col style="width:8%"></colgroup><thead><tr><th>일자</th><th>교시</th><th>시간</th><th>과목</th><th>고사실</th><th>좌석</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="ptbl tk-tbl"><colgroup><col style="width:12%"><col style="width:7%"><col style="width:25%"><col style="width:29%"><col style="width:19%"><col style="width:8%"></colgroup><thead><tr><th>일자</th><th>교시</th><th>시간</th><th>과목</th><th>고사실</th><th>좌석</th></tr></thead><tbody>${rows}</tbody></table>
       ${slipNote()}</div>`;
   }
   /** 수험표 하단 유의사항 */
