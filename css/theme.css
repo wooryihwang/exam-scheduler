@@ -990,3 +990,7 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .page .ptbl.seat-list2.no-memo th:nth-child(1), .page .ptbl.seat-list2.no-memo td:nth-child(1) { width: 17%; }
 .page .ptbl.seat-list2.no-memo th:nth-child(2), .page .ptbl.seat-list2.no-memo td:nth-child(2) { width: 28%; }
 .page .ptbl.seat-list2.no-memo th:nth-child(4), .page .ptbl.seat-list2.no-memo td:nth-child(4) { width: 18%; }
+/* 10-4: 열이 6개 이상이면 카드 글씨를 조금 줄여 세로 A4 폭에 맞춤 */
+.seat-grid.cards.wide .seat-card .seat-no { font-size: 14pt; flex-basis: 30%; }
+.seat-grid.cards.wide .seat-card .seat-id { font-size: 10pt; }
+.seat-grid.cards.wide .seat-card .seat-name { font-size: 12pt; letter-spacing: 0; }

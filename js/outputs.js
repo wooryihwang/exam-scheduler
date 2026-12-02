@@ -180,7 +180,6 @@
       if (a) return `<td class="away-seat"><div class="seat-card"><div class="seat-no">${n}</div><div class="seat-who"><div class="seat-id">${C.studentNo(a.grade, a.ban, a.num)} ${h(a.name)}</div><div class="seat-away">→ ${h(a.room)} 응시</div></div></div></td>`;
       return n ? `<td class="empty-seat"><div class="seat-card"><div class="seat-no">${n}</div><div class="seat-who"></div></div></td>` : '<td class="empty-seat blank"></td>';
     }).join('')}</tr>`).join('')}</tbody></table>`;
-    const blanks = g.grid ? g.grid.flat().filter((n) => !n).length : 0;
     const gridRows = g.grid ? g.grid.length : 0;
     // 명렬표: 좌석번호 순 (별도실로 옮긴 학생도 원래 자리에 표시)
     const people = [...list.map((r) => ({ seat: r.seat, r })), ...[...away].map(([seat, r]) => ({ seat, r, away: true }))].sort((a, b) => a.seat - b.seat);
@@ -189,12 +188,12 @@
     const memo = away.size > 0;
     const per = Math.max(1, Math.ceil(people.length / groups));
     const colsOf = Array.from({ length: groups }, (_, k) => people.slice(k * per, (k + 1) * per));
-    const notes = (blanks ? 1 : 0) + (away.size ? 1 : 0);
+    const notes = away.size ? 1 : 0; // 점선 칸 안내는 넣지 않음 (인쇄 때 다음 쪽으로 넘어가 빈 쪽이 생기던 문제)
     const listMm = people.length && o.seatList ? 14 + per * 6.6 : 0;
     // A4 297mm − 위아래 여백 28 − 제목 23 − 정보표 26 − 교탁 15 − 표 사이 8 − 주석 − 명렬표 (모두 여백 포함, mm)
     // examtable과 같이 열이 6개 이상이면 가로 용지
-    const land = (g.cols || L.cols) >= 6;
-    const avail = (land ? 210 : 297) - 28 - 25 - 26 - 15 - 8 - notes * 9 - listMm - 8;
+    const land = false; // 출입문에 붙이므로 항상 세로 A4 (가로로 하면 명렬표까지 한 장에 들어가지 않음)
+    const avail = (land ? 210 : 297) - 28 - 25 - 26 - 15 - 8 - notes * 9 - listMm - 14; // 인쇄 여유 6mm 더
     const seatH = gridRows ? Math.max(10, Math.min(26, (avail - (gridRows + 1) * 2.5) / gridRows)) : 26;
     const listTbl = people.length && o.seatList ? `<div class="seat-lists" style="--groups:${groups}">${colsOf.map((c, gi) => `<table class="ptbl seat-list2 ${memo ? '' : 'no-memo'}"><thead><tr><th>연번</th><th>학번</th><th>성명</th><th>좌석</th>${memo ? '<th>비고</th>' : ''}</tr></thead>
       <tbody>${Array.from({ length: per }, (_, k) => { const x = c[k]; return x ? `<tr><td>${gi * per + k + 1}</td><td>${C.studentNo(x.r.grade, x.r.ban, x.r.num)}</td><td class="nm ${x.away ? 'away' : ''}">${h(x.r.name)}</td><td class="acc">${x.seat}</td>${memo ? `<td class="memo">${x.away ? `→ ${h(x.r.room)}` : ''}</td>` : ''}</tr>` : `<tr class="pad"><td></td><td></td><td></td><td></td>${memo ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`).join('')}</div>` : '';
@@ -202,7 +201,7 @@
       <div class="seat-head">${schoolLine()}<div class="sh-sub">${h(S.title())}</div><div class="sh-title">고사실 좌석배치도</div></div>
       <table class="ptbl seat-info"><thead><tr><th>시행일</th><th>교시</th><th>고사실</th><th>과목(단위)</th><th>응시인원</th></tr></thead>
       <tbody><tr><td>${h(U.fmtDate(slotDate(slot)))}</td><td>${slot.period}교시${extraNote(slot, i)}</td><td class="acc">${h(room.name)}</td><td>${h(c.kind === 'wait' ? '대기(자습)' : c.subject || '')}</td><td class="acc">${list.length}명</td></tr></tbody></table>
-      <div class="podium top bar">교 탁 (앞)</div>${grid.replace('<table class="seat-grid fill-main">', `<table class="seat-grid cards with-list ${seatH < 15 ? 'small' : ''}" style="--seat-h:${seatH.toFixed(1)}mm">`)}${listTbl}${blanks ? `<p class="p-note">※ 점선 칸 ${blanks}개는 ${g.cols}열 × ${g.rows}줄 책상 중 응시자가 없는 자리입니다.</p>` : ''}${away.size ? `<p class="p-note">※ 별도실로 옮긴 학생 자리 ${away.size}개는 비워 두었습니다.</p>` : ''}</div>`;
+      <div class="podium top bar">교 탁 (앞)</div>${grid.replace('<table class="seat-grid fill-main">', `<table class="seat-grid cards with-list ${seatH < 15 ? 'small' : ''} ${(g.cols || L.cols) >= 6 ? 'wide' : ''}" style="--seat-h:${seatH.toFixed(1)}mm">`)}${listTbl}${away.size ? `<p class="p-note">※ 별도실로 옮긴 학생 자리 ${away.size}개는 비워 두었습니다.</p>` : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- 9-5 학급별 고사시간표 (세로, 한 장 35명)
@@ -226,7 +225,8 @@
         const ind = S.isIndustry(x);
         return `<tr class="${ind ? 'ind' : ''}"><td class="no">${x.num}</td><td class="nm">${h(x.name)}</td>${cells}<td class="memo">${ind ? IND_MARK : ''}${sp ? '별도 고사실' : ''}</td></tr>`;
       };
-      const blanks = Array.from({ length: Math.max(0, per - chunk.length) }, (_, k) => `<tr class="blank"><td class="no">${pi * per + chunk.length + k + 1}</td><td></td>${slots.map(() => '<td></td><td></td>').join('')}<td></td></tr>`).join('');
+      // 빈 줄은 30줄까지만 채움 (35줄이면 A4 한 장을 넘어 빈 장이 생김)
+      const blanks = Array.from({ length: Math.max(0, Math.min(per, 30) - chunk.length) }, (_, k) => `<tr class="blank"><td class="no">${pi * per + chunk.length + k + 1}</td><td></td>${slots.map(() => '<td></td><td></td>').join('')}<td></td></tr>`).join('');
       const inds = chunk.filter((x) => S.isIndustry(x));
       const indNote = inds.length ? `<p class="p-note ind-note">※ 위탁학생 ${inds.length}명(${inds.map((x) => `${x.num}번 ${h(x.name)}`).join(', ')}): 시험 날짜와 고사실을 꼭 연락해 주세요.</p>` : '';
       return `<div class="page fill clspage" data-sheet="${h(`${ban} ${day}일차${pi ? ` (${pi + 1})` : ''}`)}">
@@ -685,11 +685,33 @@
   }
   window.addEventListener('resize', fitLabelPreview);
 
+  /**
+   * 인쇄 전에 쪽마다 실제 높이를 재어, 한 장(A4 세로 297mm·가로 210mm·B4 가로 257mm)보다 조금이라도 길면
+   * 그 쪽만 살짝 줄여(zoom) 한 장에 맞춘다. 끝에 몇 mm가 다음 장으로 넘어가 빈 장이 나오던 문제를 막음
+   */
+  function fitPagesForPrint(root, html) {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:-30000px;top:0;visibility:hidden;pointer-events:none';
+    probe.innerHTML = html;
+    document.body.appendChild(probe);
+    const mm = 96 / 25.4, ps = probe.querySelectorAll('.page'), rs = root.querySelectorAll('.page');
+    let shrunk = 0;
+    ps.forEach((p, k) => {
+      if (p.classList.contains('slips') || p.classList.contains('labels')) return; // 높이가 정해진 쪽
+      p.style.minHeight = '0'; p.style.height = 'auto';
+      const lim = (p.classList.contains('b4') ? 257 : p.classList.contains('landscape') ? 210 : 297) - 2;
+      const hmm = p.offsetHeight / mm;
+      if (hmm > lim && rs[k]) { rs[k].style.zoom = String(Math.max(0.55, (lim / hmm) * 0.985)); shrunk++; }
+    });
+    probe.remove();
+    return shrunk;
+  }
   function doPrint(scope) {
     const html = printHtml(scope);
     if (!html) return U.toast('인쇄할 내용이 없습니다.', 'error');
     const root = document.getElementById('print-root');
     root.innerHTML = html;
+    fitPagesForPrint(root, html);
     document.body.classList.add('printing');
     const done = () => { document.body.classList.remove('printing'); root.innerHTML = ''; window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
