@@ -994,3 +994,5 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .seat-grid.cards.wide .seat-card .seat-no { font-size: 14pt; flex-basis: 30%; }
 .seat-grid.cards.wide .seat-card .seat-id { font-size: 10pt; }
 .seat-grid.cards.wide .seat-card .seat-name { font-size: 12pt; letter-spacing: 0; }
+/* 10-4 명렬표: 남는 줄도 같은 높이로 번호만 (잘린 듯 보이지 않게) */
+.page .ptbl.seat-list2 tr.pad td { color: #9aa3af; font-weight: 400; }

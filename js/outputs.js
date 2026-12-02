@@ -169,7 +169,9 @@
     const away = new Map(seatAll().filter((r) => r.slot === slot.key && r.special && r.origRoom === room.name && r.origSeat > 0).map((r) => [r.origSeat, r]));
     const maxSeat = Math.max(list.length, ...list.map((r) => Number(r.seat) || 0), ...away.keys());
     const o = st().out;
-    const L = S.seatLayout(i, maxSeat);
+    let L = S.seatLayout(i, maxSeat);
+    // 책상보다 학생이 많으면 인원에 맞는 배치로 (아래로 길게 늘이지 않고 열을 늘림)
+    if (L.cols * L.rows < maxSeat) { const [c, r] = C.defaultSeatLayout(maxSeat); const cols = Math.max(L.cols, c); L = { cols, rows: Math.max(r, Math.ceil(maxSeat / cols)) }; }
     // 책상보다 학생이 많으면 줄을 늘림
     const g = C.seatGrid(maxSeat, L.cols, o.seatOrder, Math.max(L.rows, Math.ceil(maxSeat / L.cols)));
     const bySeat = new Map(list.map((r) => [r.seat, r]));
@@ -196,7 +198,7 @@
     const avail = (land ? 210 : 297) - 28 - 25 - 26 - 15 - 8 - notes * 9 - listMm - 14; // 인쇄 여유 6mm 더
     const seatH = gridRows ? Math.max(10, Math.min(26, (avail - (gridRows + 1) * 2.5) / gridRows)) : 26;
     const listTbl = people.length && o.seatList ? `<div class="seat-lists" style="--groups:${groups}">${colsOf.map((c, gi) => `<table class="ptbl seat-list2 ${memo ? '' : 'no-memo'}"><thead><tr><th>연번</th><th>학번</th><th>성명</th><th>좌석</th>${memo ? '<th>비고</th>' : ''}</tr></thead>
-      <tbody>${Array.from({ length: per }, (_, k) => { const x = c[k]; return x ? `<tr><td>${gi * per + k + 1}</td><td>${C.studentNo(x.r.grade, x.r.ban, x.r.num)}</td><td class="nm ${x.away ? 'away' : ''}">${h(x.r.name)}</td><td class="acc">${x.seat}</td>${memo ? `<td class="memo">${x.away ? `→ ${h(x.r.room)}` : ''}</td>` : ''}</tr>` : `<tr class="pad"><td></td><td></td><td></td><td></td>${memo ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`).join('')}</div>` : '';
+      <tbody>${Array.from({ length: per }, (_, k) => { const x = c[k]; return x ? `<tr><td>${gi * per + k + 1}</td><td>${C.studentNo(x.r.grade, x.r.ban, x.r.num)}</td><td class="nm ${x.away ? 'away' : ''}">${h(x.r.name)}</td><td class="acc">${x.seat}</td>${memo ? `<td class="memo">${x.away ? `→ ${h(x.r.room)}` : ''}</td>` : ''}</tr>` : `<tr class="pad"><td>${gi * per + k + 1}</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>${memo ? '<td>&nbsp;</td>' : ''}</tr>`; }).join('')}</tbody></table>`).join('')}</div>` : '';
     return `<div class="page fill seatpage ${land ? 'landscape' : ''}" data-sheet="${h(`${slot.day}일${slot.period}교시 ${room.name}`)}">
       <div class="seat-head">${schoolLine()}<div class="sh-sub">${h(S.title())}</div><div class="sh-title">고사실 좌석배치도</div></div>
       <table class="ptbl seat-info"><thead><tr><th>시행일</th><th>교시</th><th>고사실</th><th>과목(단위)</th><th>응시인원</th></tr></thead>
