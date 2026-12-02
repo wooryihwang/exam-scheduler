@@ -184,23 +184,25 @@
     const gridRows = g.grid ? g.grid.length : 0;
     // 명렬표: 좌석번호 순 (별도실로 옮긴 학생도 원래 자리에 표시)
     const people = [...list.map((r) => ({ seat: r.seat, r })), ...[...away].map(([seat, r]) => ({ seat, r, away: true }))].sort((a, b) => a.seat - b.seat);
-    const groups = people.length > 40 ? 3 : 2;
+    // 출입문에 붙여 멀리서도 보이게: 25명부터 3줄 묶음, 비고 칸은 별도실로 옮긴 학생이 있을 때만
+    const groups = people.length > 24 ? 3 : 2;
+    const memo = away.size > 0;
     const per = Math.max(1, Math.ceil(people.length / groups));
     const colsOf = Array.from({ length: groups }, (_, k) => people.slice(k * per, (k + 1) * per));
     const notes = (blanks ? 1 : 0) + (away.size ? 1 : 0);
-    const listMm = people.length && o.seatList ? 12 + per * 4.9 : 0;
+    const listMm = people.length && o.seatList ? 14 + per * 6.6 : 0;
     // A4 297mm − 위아래 여백 28 − 제목 23 − 정보표 26 − 교탁 15 − 표 사이 8 − 주석 − 명렬표 (모두 여백 포함, mm)
     // examtable과 같이 열이 6개 이상이면 가로 용지
     const land = (g.cols || L.cols) >= 6;
     const avail = (land ? 210 : 297) - 28 - 25 - 26 - 15 - 8 - notes * 9 - listMm - 8;
-    const seatH = gridRows ? Math.max(9, Math.min(22, (avail - (gridRows + 1) * 2.5) / gridRows)) : 22;
-    const listTbl = people.length && o.seatList ? `<div class="seat-lists" style="--groups:${groups}">${colsOf.map((c, gi) => `<table class="ptbl seat-list2"><thead><tr><th>연번</th><th>학번</th><th>성명</th><th>좌석</th><th>비고</th></tr></thead>
-      <tbody>${Array.from({ length: per }, (_, k) => { const x = c[k]; return x ? `<tr><td>${gi * per + k + 1}</td><td>${C.studentNo(x.r.grade, x.r.ban, x.r.num)}</td><td class="nm ${x.away ? 'away' : ''}">${h(x.r.name)}</td><td class="acc">${x.seat}</td><td class="memo">${x.away ? `→ ${h(x.r.room)}` : ''}</td></tr>` : '<tr class="pad"><td></td><td></td><td></td><td></td><td></td></tr>'; }).join('')}</tbody></table>`).join('')}</div>` : '';
+    const seatH = gridRows ? Math.max(10, Math.min(26, (avail - (gridRows + 1) * 2.5) / gridRows)) : 26;
+    const listTbl = people.length && o.seatList ? `<div class="seat-lists" style="--groups:${groups}">${colsOf.map((c, gi) => `<table class="ptbl seat-list2 ${memo ? '' : 'no-memo'}"><thead><tr><th>연번</th><th>학번</th><th>성명</th><th>좌석</th>${memo ? '<th>비고</th>' : ''}</tr></thead>
+      <tbody>${Array.from({ length: per }, (_, k) => { const x = c[k]; return x ? `<tr><td>${gi * per + k + 1}</td><td>${C.studentNo(x.r.grade, x.r.ban, x.r.num)}</td><td class="nm ${x.away ? 'away' : ''}">${h(x.r.name)}</td><td class="acc">${x.seat}</td>${memo ? `<td class="memo">${x.away ? `→ ${h(x.r.room)}` : ''}</td>` : ''}</tr>` : `<tr class="pad"><td></td><td></td><td></td><td></td>${memo ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`).join('')}</div>` : '';
     return `<div class="page fill seatpage ${land ? 'landscape' : ''}" data-sheet="${h(`${slot.day}일${slot.period}교시 ${room.name}`)}">
       <div class="seat-head">${schoolLine()}<div class="sh-sub">${h(S.title())}</div><div class="sh-title">고사실 좌석배치도</div></div>
       <table class="ptbl seat-info"><thead><tr><th>시행일</th><th>교시</th><th>고사실</th><th>과목(단위)</th><th>응시인원</th></tr></thead>
       <tbody><tr><td>${h(U.fmtDate(slotDate(slot)))}</td><td>${slot.period}교시${extraNote(slot, i)}</td><td class="acc">${h(room.name)}</td><td>${h(c.kind === 'wait' ? '대기(자습)' : c.subject || '')}</td><td class="acc">${list.length}명</td></tr></tbody></table>
-      <div class="podium top bar">교 탁 (앞)</div>${grid.replace('<table class="seat-grid fill-main">', `<table class="seat-grid cards with-list ${seatH < 14 ? 'small' : ''}" style="--seat-h:${seatH.toFixed(1)}mm">`)}${listTbl}${blanks ? `<p class="p-note">※ 점선 칸 ${blanks}개는 ${g.cols}열 × ${g.rows}줄 책상 중 응시자가 없는 자리입니다.</p>` : ''}${away.size ? `<p class="p-note">※ 별도실로 옮긴 학생 자리 ${away.size}개는 비워 두었습니다.</p>` : ''}</div>`;
+      <div class="podium top bar">교 탁 (앞)</div>${grid.replace('<table class="seat-grid fill-main">', `<table class="seat-grid cards with-list ${seatH < 15 ? 'small' : ''}" style="--seat-h:${seatH.toFixed(1)}mm">`)}${listTbl}${blanks ? `<p class="p-note">※ 점선 칸 ${blanks}개는 ${g.cols}열 × ${g.rows}줄 책상 중 응시자가 없는 자리입니다.</p>` : ''}${away.size ? `<p class="p-note">※ 별도실로 옮긴 학생 자리 ${away.size}개는 비워 두었습니다.</p>` : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- 9-5 학급별 고사시간표 (세로, 한 장 35명)
