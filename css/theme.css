@@ -1005,3 +1005,7 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 /* 10-6 수험표: 학교 이름은 제목 아래 작게 오른쪽 정렬 (제목이 밀려 줄바꿈되지 않게) */
 .slip .tk-school { text-align: right; font-size: 8.5pt; font-weight: 600; color: #64748b; margin: -.6mm 0 1mm; line-height: 1.2; }
 .page.slips.one .slip .tk-school { font-size: 12pt; margin: -1mm 0 2mm; }
+/* 10-6 수험표: 학교 이름은 맨 아래 가운데 */
+.slip .tk-school { text-align: center; margin: 1.5mm 0 0; font-size: 9pt; font-weight: 700; color: #475569; letter-spacing: .08em; }
+.page.slips.one .slip .tk-school { font-size: 13pt; margin: 4mm 0 0; }
+.page.slips .slip.ticket .tk-school { margin-top: auto; padding-top: 1.5mm; }
