@@ -254,7 +254,7 @@
     }).join('')).join('');
     return `<div class="slip ticket">
       <div class="tk-bar"></div>
-      <div class="tk-head">${schoolLine()}<span class="tk-title">${h(S.title())}</span> <span class="tk-suffix">수험표</span></div>
+      <div class="tk-head"><span class="tk-title">${h(S.title())}</span> <span class="tk-suffix">수험표</span></div>${S.school() ? `<div class="tk-school">${h(S.school())}</div>` : ''}
       <div class="tk-id"><span><small>학번</small><b class="acc">${C.studentNo(x.grade, x.ban, x.num)}</b></span><span><small>성명</small><b>${h(x.name)}</b></span>${S.isIndustry(x) ? '<span class="ind-tag">위탁학생</span>' : ''}</div>
       <table class="ptbl tk-tbl"><colgroup><col style="width:12%"><col style="width:7%"><col style="width:25%"><col style="width:29%"><col style="width:19%"><col style="width:8%"></colgroup><thead><tr><th>일자</th><th>교시</th><th>시간</th><th>과목</th><th>고사실</th><th>좌석</th></tr></thead><tbody>${rows}</tbody></table>
       ${slipNote()}</div>`;

@@ -1002,3 +1002,6 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .page .ptbl.tk-tbl td.time { white-space: normal; overflow: visible; line-height: 1.12; }
 .page .ptbl.tk-tbl td.day { white-space: normal; overflow: visible; }
 .page .ptbl.tk-tbl td.day .dt { white-space: normal; word-break: keep-all; line-height: 1.1; }
+/* 10-6 수험표: 학교 이름은 제목 아래 작게 오른쪽 정렬 (제목이 밀려 줄바꿈되지 않게) */
+.slip .tk-school { text-align: right; font-size: 8.5pt; font-weight: 600; color: #64748b; margin: -.6mm 0 1mm; line-height: 1.2; }
+.page.slips.one .slip .tk-school { font-size: 12pt; margin: -1mm 0 2mm; }
