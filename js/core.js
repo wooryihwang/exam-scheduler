@@ -48,22 +48,29 @@
     if (!r1 || !r2 || !hasRoom || r1.r !== r2.r || r2.c - r1.c !== 9) {
       return { error: '나이스 학생편성현황 파일이 아닙니다. (학년도~성명 머리글, 개설강의실 항목 확인)' };
     }
-    const rows = []; let removed = 0;
+    const rows = []; let removed = 0; const left = [];
     for (let r = r1.r + 1; r < aoa.length; r++) {
       const src = aoa[r] || [];
       const rec = {};
       DATA_COLS.forEach((k, i) => { const v = src[r1.c + i]; rec[k] = v == null ? '' : String(v).trim(); });
       if (DATA_COLS.every((k) => rec[k] === '')) continue;
       if (rec.학년도 === '학년도' || rec.성명 === '성명') continue; // 반복된 머리글 행
-      if (rec.성명 === '' || rec.성명.includes('(미재학)')) { removed++; continue; }
+      if (rec.성명 === '' || rec.성명.includes('(미재학)')) {
+        removed++;
+        // 전출·자퇴 등 미재학 학생: 자기 반 교실 시험에서 그 번호 자리를 비워 두려고 학년·반·번호만 남김 (이름은 남기지 않음)
+        const num = Number(rec.번호);
+        if (rec.반 && num > 0 && !left.some((x) => x.grade === rec.학년 && x.ban === rec.반 && x.num === num)) left.push({ grade: rec.학년, ban: rec.반, num });
+        continue;
+      }
       rec.번호 = Number(rec.번호) || rec.번호;
       rec.강의실2 = rec.강의실; // 원래 강의실 (편의반 이동 전)
       rows.push(rec);
     }
     if (rows.some((x) => x.반 === '10반' || x.반 === '11반')) {
       rows.forEach((x) => { if (/^\d반$/.test(x.반)) x.반 = '0' + x.반; });
+      left.forEach((x) => { if (/^\d반$/.test(x.ban)) x.ban = '0' + x.ban; });
     }
-    return { rows, removed };
+    return { rows, removed, left };
   }
 
   // ---------------------------------------------------------------- 2. 학생편성현황 확정 → 과목/과목반/고사실 (InitBaseData)
@@ -1324,10 +1331,14 @@
       errors.push(...r.errors); notices.push(...r.notices);
       const dd = `${slot.day}일차`, tt = `${slot.period}교시`;
       [...r.rooms.keys()].sort((a, b) => a - b).forEach((i) => {
-        r.rooms.get(i).list.forEach((s, n) => out.push({
+        const list = r.rooms.get(i).list;
+        // 자기 반 교실에 그 반 학생만 있으면 좌석번호를 출석번호로 (전출 등으로 빠진 번호는 빈 좌석)
+        const own = list.length && rooms[i].ban && list.every((s) => s.ban === rooms[i].ban) && list.every((s) => Number(s.num) > 0)
+          && new Set(list.map((s) => Number(s.num))).size === list.length && Math.max(...list.map((s) => Number(s.num))) <= 60;
+        list.forEach((s, n) => out.push({
           day: dd, period: tt, room: rooms[i].name, roomIndex: i, subject: s.subject,
           grade: s.grade, ban: s.ban, num: s.num, name: s.name, classRoom: s.room,
-          order: n + 1, seat: null, slot: slot.key,
+          order: own ? Number(s.num) : n + 1, seat: null, slot: slot.key,
         }));
       });
     }

@@ -324,7 +324,7 @@
   }
 
   /** 여러 학년이 든 학생편성현황: 학년마다 'N학년' 작업 공간에 넣는다 */
-  async function importMultiGrade(byGrade, name, removed) {
+  async function importMultiGrade(byGrade, name, removed, left) {
     const grades = [...byGrade.keys()].filter(Boolean).sort((a, b) => a - b);
     const state = (g) => { const p = S.projectOfGrade(g); if (!p) return '새 작업 공간'; return S.projectHasRows(p.id) ? (S.projectConfirmedRoster(p.id) ? '자료 있음 · 확정됨' : '자료 있음') : '비어 있음'; };
     const v = await U.modal({
@@ -340,7 +340,7 @@
     for (const g of grades) {
       S.openGrade(g);
       if (st().rows.length && (v === 'empty' || st().confirmed.roster)) { report.push(`${g}학년: 건너뜀 (${st().confirmed.roster ? '확정된 작업' : '자료 있음'})`); continue; }
-      S.importRows(byGrade.get(g), name);
+      S.importRows(byGrade.get(g), name, (left || []).filter((x) => C.val(x.grade) === g));
       report.push(`${g}학년: ${byGrade.get(g).length}건 불러옴`);
       if (first == null) first = g;
     }
@@ -355,7 +355,7 @@
     // 한 파일에 여러 학년: 학년별 작업 공간에 나눠 넣는다
     const byGrade = new Map();
     for (const x of r.rows) { const g = C.val(x.학년); if (!byGrade.has(g)) byGrade.set(g, []); byGrade.get(g).push(x); }
-    if (byGrade.size > 1) return importMultiGrade(byGrade, name, r.removed);
+    if (byGrade.size > 1) return importMultiGrade(byGrade, name, r.removed, r.left);
     if (!(await routeGrade(C.val(r.rows[0].학년)))) return;
     if (st().rows.length) {
       const g = C.val(r.rows[0].학년), cur = S.currentProject()?.name || '';
@@ -368,8 +368,8 @@
       if (!v) return;
       if (v === 'new') S.newProject();
     }
-    S.importRows(r.rows, name);
-    U.toast(`${r.rows.length}건을 불러왔습니다.` + (r.removed ? ` 미재학 등 ${r.removed}건은 제외하였습니다.` : ''), 'ok');
+    S.importRows(r.rows, name, r.left);
+    U.toast(`${r.rows.length}건을 불러왔습니다.` + (r.removed ? ` 미재학 등 ${r.removed}건은 제외하였습니다.${r.left && r.left.length ? ' 자기 반 교실 좌석표에서는 그 번호를 「전출」 빈자리로 둡니다.' : ''}` : ''), 'ok');
   }
 
   // ================================================================ 2. 기초정보

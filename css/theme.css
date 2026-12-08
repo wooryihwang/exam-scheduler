@@ -1011,3 +1011,10 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .page.slips .slip.ticket .tk-school { margin-top: auto; padding-top: 1.5mm; }
 /* 10-6 수험표: 머리글(교시 등)이 '교…'로 잘리지 않게 */
 .page .ptbl.tk-tbl thead th { text-overflow: clip; padding-left: 0; padding-right: 0; letter-spacing: -.02em; }
+
+/* 전출·자퇴 빈자리 */
+.page .seat-grid.cards td.left-seat { border: 1.6px dashed #94a3b8; background: #f1f5f9; }
+.seat-card .seat-left { font-size: 13pt; font-weight: 900; color: #64748b; letter-spacing: .2em; }
+.seat-grid.cards td.left-seat .seat-no { color: #94a3b8; }
+.page .ptbl.seat-list2 tr.left-row td { color: #94a3b8; background: #f8fafc; }
+.page .ptbl.seat-list2 tr.left-row td.nm { color: #64748b; letter-spacing: .15em; }

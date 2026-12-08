@@ -292,6 +292,30 @@ const allFileTest = () => t('모든 학년 한 파일: 저장 → 다른 PC(빈 
   S.resetEverything();
 });
 
+const leftTest = () => t('전출(미재학) 학생: 자기 반 교실은 좌석번호 = 출석번호, 그 번호는 비우고 전출 표시', () => {
+  const aoa = window.Sample.sampleAoa(1);
+  // 1반 7번을 미재학(전출)으로 바꾼다
+  const head = aoa.findIndex((r) => r.includes('성명')), nameCol = aoa[head].indexOf('성명'), banCol = aoa[head].indexOf('반'), numCol = aoa[head].indexOf('번호');
+  aoa.forEach((r, i) => { if (i > head && r[banCol] === '1반' && String(r[numCol]) === '7') r[nameCol] = '(미재학) ' + r[nameCol]; });
+  const p = C.parseNeis(aoa);
+  assert.ok(p.left.some((x) => x.ban === '1반' && x.num === 7), JSON.stringify(p.left));
+  S.newProject('전출'); S.importRows(p.rows, 'l.xlsx', p.left);
+  assert.strictEqual(S.isLeft('1반', 7), true);
+  S.confirmRoster(); S.state.rooms.forEach((r) => { r.cap = 40; }); S.commit(); S.confirmBasic(); S.setAllEval(true); S.confirmSubjects();
+  S.ttAuto(false); S.confirmTimetable(); S.autoPlaceAll(true);
+  const res = S.confirmPlacement();
+  assert.ok(S.state.confirmed.placement, JSON.stringify((res && res.errors || []).slice(0, 2)));
+  // 1반 학생만 1반 교실에 있는 교시: 좌석 = 번호, 7번 자리는 비어 있음
+  const room0 = S.state.rooms.find((r) => r.ban === '1반').name;
+  const own = S.state.seating.filter((r) => r.room === room0);
+  const slots = [...new Set(own.map((r) => r.slot))].filter((k) => own.filter((r) => r.slot === k).every((r) => r.ban === '1반'));
+  assert.ok(slots.length > 0, '1반 교실에 1반만 있는 교시가 있어야 함');
+  const one = own.filter((r) => r.slot === slots[0]);
+  assert.ok(one.every((r) => r.seat === Number(r.num)), '좌석번호 = 출석번호');
+  assert.ok(!one.some((r) => r.seat === 7), '7번 자리는 비움');
+  S.resetProject(S.currentProject().id);
+});
+
 const industryTest = () => t('위탁학생: 3학년에서만 · 표시 기억 · 연락 확인', () => {
   const rows3 = C.parseNeis(window.Sample.sampleAoa(3)).rows;
   // 1학년 작업에서는 기능이 꺼짐
@@ -351,4 +375,4 @@ const cellLockTest = () => t('학생 배치 칸 잠금: 자동 배치·인원 �
   assert.strictEqual(S.toggleCellLock(slot.key, i), false);
 });
 
-Promise.all(pending).then(() => { resetTest(); industryTest(); cellLockTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });
+Promise.all(pending).then(() => { resetTest(); industryTest(); cellLockTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });

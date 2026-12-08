@@ -41,6 +41,7 @@
     cellLocks: [],        // 학생 배치에서 잠근 칸 '회차key|고사실번호' (자동 배치·인원 맞추기·비우기·편집이 바꾸지 않음)
     subjectCodes: {},
     industryContact: {},  // 위탁학생 담임 연락 확인: { 학생key: { at: 시각 } } (시험마다 새로)
+    leftStudents: [],     // 편성현황의 미재학(전출·자퇴) 학생 [{ ban, num }] — 자기 반 교실 좌석표에 '전출'로 비워 둠
     notices: [],
     // 자동 배치: 'class' 학반 교실 우선(권장) | 'original' 원본 엑셀과 동일
     // 대기 배정: 'class' 반별 우선(권장)      | 'original' 원본 엑셀과 동일
@@ -321,6 +322,8 @@
     /** 작업 파일을 넣을 폴더 이름 (첫 화면에서 정함, 모든 학년 공통) */
     saveFolder: () => (index.saveFolder === undefined ? '고사프로그램데이터' : index.saveFolder),
     setSaveFolder(v) { index.saveFolder = String(v || '').replace(/[\\/:*?"<>|]/g, '').trim(); writeJSON(INDEX_KEY, index); commit(); },
+    /** 그 반 그 번호가 전출·자퇴(미재학)인가 */
+    isLeft: (ban, num) => (state.leftStudents || []).some((x) => x.ban === ban && x.num === Number(num)),
     /** 작업 공간에 지정된 별도 고사실 학생 수 */
     projectSpecialCount(id) { const x = id === index.current ? state : readJSON(pKey(id)); return Object.keys((x && x.special && x.special.students) || {}).length; },
     /** 현재 작업의 학년(1~3): 편성 데이터 → 작업 이름 순으로 판단, 모르면 0 */
@@ -424,10 +427,11 @@
     title() { return state.title || S.defaultTitle(); },
 
     // ------------------------------------------------ 1. 학생편성현황
-    importRows(rows, fileName) {
+    importRows(rows, fileName, left) {
       const keep = { dates: state.dates, times: state.times, title: state.title, seatCols: state.seatCols, rooms: state.rooms, classCap: state.classCap, examDays: state.examDays, periods: state.periods, extraHolidays: state.extraHolidays, roomGaps: state.roomGaps, special: state.special };
       state = Object.assign(blank(), keep, { rows, fileName });
       if (keep.special) state.special = keep.special;
+      state.leftStudents = Array.isArray(left) ? left.map((x) => ({ ban: x.ban, num: Number(x.num) })) : [];
       autoName();
       applyGapFix();
       commit();
