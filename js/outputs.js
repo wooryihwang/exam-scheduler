@@ -19,7 +19,8 @@
     ['ops', '10-11 시간 운영표'],
   ];
   /** 보이는 출력물 탭: 10-9 위탁학생은 3학년 작업에서만 */
-  const tabs = () => TABS.filter(([k]) => k !== 'ind' || S.industryEnabled());
+  // 보이는 탭만 10-1, 10-2 … 차례로 번호를 다시 붙임 (1·2학년은 위탁학생 탭이 없어 학급 교체 편성표가 10-9)
+  const tabs = () => TABS.filter(([k]) => k !== 'ind' || S.industryEnabled()).map(([k, l], i) => [k, l.replace(/^10-\d+/, `10-${i + 1}`)]);
   const ui = { tab: 'all', slot: '', room: '', ban: '', day: '', student: '', lbl: 0 };
 
   // ---------------------------------------------------------------- 데이터 도우미
@@ -583,7 +584,7 @@
       }
       case 'rot': {
         const n = S.rotationSlots().length;
-        ctrl = `<button class="btn primary sm" data-act="o-rot-shuffle" title="반 전체가 시험 보는 교시마다 반을 자기 교실이 아닌 다른 교실로 무작위 배정합니다">🔀 학급 섞기</button>
+        ctrl = `<button class="btn primary sm" data-act="o-rot-shuffle" title="이 학년 안에서 반 전체가 시험 보는 교시마다 반을 자기 교실이 아닌 다른 교실로 무작위 배정합니다">🔀 이 학년 섞기 (1~${st().rooms.filter((r) => C.isClassRoom(r)).length}반)</button>
           <button class="btn outline sm" data-act="o-rot-restore" title="반을 모두 자기 반 교실로 되돌립니다">↺ 자기 반 교실로</button>
           <span class="muted sm">${n ? `반 전체가 시험 보는 교시 ${n}개 · 섞으면 좌석배치도·응시현황 등 모든 출력물이 새 배치로 바뀝니다` : '반 전체가 한 교실에서 시험 보는 교시가 없습니다'}</span>`;
         preview = pageRotation();
@@ -849,7 +850,7 @@
       ui.scopeLabel = scopeLabel;
       if (ui.tab === 'label') requestAnimationFrame(fitLabelPreview);
       if (!tabs().some(([k]) => k === ui.tab)) ui.tab = 'all';
-      return `<div class="sticky-group">` + stepHead(10, (TABS.find(([k]) => k === ui.tab) || [])[1] || '인쇄 및 출력물', '고사 운영에 필요한 시간표와 명단을 미리 봅니다. 범위를 고른 뒤 <b>🖨 출력</b> · <b>📊 엑셀 저장</b> · <b>📄 PDF 저장</b> 중 하나를 누르세요.') +
+      return `<div class="sticky-group">` + stepHead(10, (tabs().find(([k]) => k === ui.tab) || [])[1] || '인쇄 및 출력물', '고사 운영에 필요한 시간표와 명단을 미리 봅니다. 범위를 고른 뒤 <b>🖨 출력</b> · <b>📊 엑셀 저장</b> · <b>📄 PDF 저장</b> 중 하나를 누르세요.') +
         `<div class="tabs">${tabs().map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="o-tab" data-tab="${k}">${h(l)}</button>`).join('')}</div>
         <div class="toolbar">${ctrl}<span class="spacer"></span>${printBtns}</div></div>
         <div class="preview">${previewNote()}${previewPages(preview)}</div>`;
