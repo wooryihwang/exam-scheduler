@@ -960,6 +960,72 @@
       if (!silent) commit();
     },
 
+    // ------------------------------------------------ 학급 교체 (반 전체가 보는 시험은 반을 다른 교실로 섞기)
+    /**
+     * 교시마다 '반 전체가 한 교실에서 시험 보는 칸' 목록: [{ i: 교실 번호, ban: 시험 보는 반, n: 인원 }]
+     * (그 교실 학생이 모두 한 반이고 그 교실이 학반 교실인 칸, 잠긴 칸 제외)
+     */
+    rotationCells(slot) {
+      const cells = S.cells(slot.key), L = S.cellLockSet(slot.key), ros = S.rosterBase(slot);
+      const out = [];
+      cells.forEach((v, i) => {
+        const c = C.parseCell(v), r = ros.rooms.get(i);
+        if (L.has(i) || !(c.type === 'exam' || c.type === 'home') || !r || !r.list.length || !C.isClassRoom(state.rooms[i])) return;
+        const bans = new Set(r.list.map((s) => s.ban));
+        if (bans.size === 1) out.push({ i, ban: [...bans][0], n: r.list.length });
+      });
+      return out;
+    },
+    /** 학급 교체를 할 수 있는 교시 (반 전체 시험 칸이 2개 이상) */
+    rotationSlots: () => S.slots().filter((sl) => sl.subjects.length && S.rotationCells(sl).length >= 2),
+    /**
+     * 학급 섞기: 교시마다 반 전체 시험 칸끼리 반을 자기 교실이 아닌 다른 교실로 무작위 배정 (좌석 수 안에서).
+     * restore 면 반을 자기 반 교실로 되돌림. 배치를 확정해 두었으면 응시현황(좌석)도 새로 만든다 → 바꾼 교시 수
+     */
+    rotateClasses({ restore = false, rnd = Math.random } = {}) {
+      remember('pl', restore ? '학급 교체 되돌리기' : '학급 섞기');
+      let changed = 0;
+      const cap = (i) => Number(state.rooms[i].cap) || Infinity;
+      for (const slot of S.rotationSlots()) {
+        const list = S.rotationCells(slot), cells = S.cells(slot.key);
+        const pos = list.map((x) => x.i), val = new Map(list.map((x) => [x.i, cells[x.i]]));
+        const homeIdx = (ban) => state.rooms.findIndex((r) => r.ban === ban);
+        let plan = null;
+        if (restore) {
+          // 자기 반 교실이 이 칸들 안에 있으면 그리로
+          const want = new Map(list.map((x) => [x, homeIdx(x.ban)]));
+          if (list.every((x) => pos.includes(want.get(x))) && new Set(want.values()).size === list.length) plan = want;
+        } else {
+          for (let t = 0; t < 400 && !plan; t++) {
+            const to = pos.slice();
+            for (let k = to.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [to[k], to[j]] = [to[j], to[k]]; }
+            const p = new Map(list.map((x, k) => [x, to[k]]));
+            // 자기 반 교실은 피하고, 좌석이 모자라지 않게 (반이 2개뿐이면 맞바꿈)
+            if (list.every((x) => state.rooms[p.get(x)].ban !== x.ban && cap(p.get(x)) >= x.n)) plan = p;
+          }
+        }
+        if (!plan) continue;
+        const next = cells.slice();
+        for (const [x, to] of plan) next[to] = val.get(x.i);
+        if (next.join('') === cells.join('')) continue;
+        state.placement[slot.key] = next;
+        delete state.moves[slot.key];
+        rebalance(slot.key);
+        changed++;
+      }
+      // 배치를 확정해 두었으면 응시현황(좌석)을 새 배치로 다시 만듦 (좌석 지정 방식은 그대로)
+      if (changed && state.confirmed.placement) {
+        cache.clear();
+        const res = C.buildSeating(state, S.students(), state.options.waitMode);
+        if (!res.errors.length) {
+          state.seating = res.seating; state.notices = res.notices;
+          if (state.seatMethod === 'random') C.assignSeatsRandom(state.seating); else C.assignSeatsInOrder(state.seating);
+        }
+      }
+      commit();
+      return changed;
+    },
+
     // ------------------------------------------------ 8. 응시현황
     seatsInOrder() { C.assignSeatsInOrder(state.seating); state.seatMethod = 'order'; commit(); },
     seatsRandom() { C.assignSeatsRandom(state.seating); state.seatMethod = 'random'; commit(); },

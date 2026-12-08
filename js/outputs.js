@@ -15,6 +15,8 @@
     ['label', '10-7 봉투 라벨'],
     ['sp', '10-8 별도 수험생'],
     ['ind', '10-9 위탁학생'],
+    ['rot', '10-10 학급 교체 편성표'],
+    ['ops', '10-11 시간 운영표'],
   ];
   /** 보이는 출력물 탭: 10-9 위탁학생은 3학년 작업에서만 */
   const tabs = () => TABS.filter(([k]) => k !== 'ind' || S.industryEnabled());
@@ -114,6 +116,85 @@
     const size = slots.length > 11 ? 'all-s' : slots.length > 8 ? 'all-m' : 'all-l';
     return `<div class="page landscape fill allpage ${size} ${st().out.paper === 'B4' ? 'b4' : ''}" data-sheet="전체 시간표"><div class="seat-head">${schoolLine()}<div class="sh-sub">${h(S.title())}</div><div class="sh-title">시험시간표</div><div class="sh-note">위 칸: 시험 과목·분반 · 아래 칸: 고사실 인원 (진한 칸 = 시험실, 연한 칸 대기 = 미응시 학생 자습)${rooms.some((r) => r.i >= S.SPECIAL_BASE) ? ' · 연한 갈색 칸: 별도실' : ''}</div></div>
       <table class="ptbl all fill-main"><colgroup><col class="c-date"><col class="c-gubun">${rooms.map(() => `<col style="width:${(76 / Math.max(1, rooms.length)).toFixed(3)}%">`).join('')}<col class="c-total"></colgroup><thead><tr><th>날짜</th><th>구분</th>${rooms.map((r) => `<th class="${r.i >= S.SPECIAL_BASE ? 'p-sp' : ''}">${h(r.name)}</th>`).join('')}<th>응시계</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  // ---------------------------------------------------------------- 10-10 학급 교체 편성표 (학교 인쇄물 모양)
+  const ROT_BG = ['#cfe1f6', '#d3efdd', '#fbd9cf', '#e3dcf3', '#f8d5e0', '#cdebe5', '#fbe3bf', '#e4ecd1', '#dfe6ee', '#f2dccc', '#d9e9f7', '#efe0f2'];
+  const ROT_INK = ['#24508f', '#1f7a4a', '#a0442b', '#5a4494', '#a3325c', '#17766b', '#a05c00', '#4d6a1f', '#3d5a7a', '#8a4b22', '#2f6290', '#7a3d86'];
+  function pageRotation() {
+    const g = S.currentGrade();
+    const crs = st().rooms.map((r, i) => ({ ...r, i })).filter((r) => C.isClassRoom(r));
+    const slots = S.rotationSlots();
+    if (!slots.length) return '<div class="empty"><p>반 전체가 한 교실에서 시험 보는 교시가 없습니다. (학급 교체는 반 전체가 시험 보는 과목에 씁니다)</p></div>';
+    const no = (ban) => C.val(ban);
+    const colorOf = (ban) => { const k = crs.findIndex((r) => r.ban === ban); return k < 0 ? null : { bg: ROT_BG[k % ROT_BG.length], ink: ROT_INK[k % ROT_INK.length] }; };
+    const classLbl = (ban) => (g ? `${g}-${no(ban)}반` : ban);
+    const roomLbl = (r) => `${r.name} 교실`;
+    const cellCss = (ban) => { const c = colorOf(ban); return c ? ` style="background:${c.bg};color:${c.ink}"` : ''; };
+    const all = seatAll();
+    const byDay = new Map(); slots.forEach((sl) => { if (!byDay.has(sl.day)) byDay.set(sl.day, []); byDay.get(sl.day).push(sl); });
+    const dayCls = (d) => ([...byDay.keys()].indexOf(d) % 2 ? 'rt-day2' : 'rt-day1');
+    const head = (cols) => `<tr><th class="rt-date">날짜</th><th class="rt-per">교시</th><th class="rt-time">시간</th><th class="rt-subj">과목</th>${cols}</tr>`;
+    const rowsOf = (cellFn) => [...byDay].map(([d, list]) => list.map((sl, k) => {
+      const subj = sl.subjects.map(C.onlySubject).join(', ');
+      return `<tr>${k === 0 ? `<td class="rt-date ${dayCls(d)}" rowspan="${list.length}">${h(U.fmtDateShort(slotDate(sl)) || d + '일차')}</td>` : ''}<td class="rt-per">${sl.period}교시</td><td class="rt-time">${h(slotTime(sl).replace(/\s/g, ''))}</td><td class="rt-subj">${h(subj)}</td>${cellFn(sl)}</tr>`;
+    }).join('')).join('');
+    // ① 반별 응시 교실: 그 반이 시험 보는 교실
+    const t1 = rowsOf((sl) => crs.map((cr) => {
+      const mine = all.filter((x) => x.slot === sl.key && x.ban === cr.ban && x.roomIndex < S.SPECIAL_BASE);
+      const exam = [...new Set(mine.filter((x) => x.subject !== '미응시').map((x) => x.roomIndex))];
+      if (!exam.length) return '<td class="rt-wait">대기</td>';
+      const rs = exam.map((i) => st().rooms[i]);
+      return `<td class="rt-cell"${rs.length === 1 ? cellCss(rs[0].ban) : ''}>${rs.map((r) => h(roomLbl(r))).join('<br>')}</td>`;
+    }).join(''));
+    // ② 교실별 응시 학급: 그 교실에서 시험 보는 반
+    const t2 = rowsOf((sl) => crs.map((cr) => {
+      const here = all.filter((x) => x.slot === sl.key && x.roomIndex === cr.i);
+      if (!here.length) return '<td class="rt-wait">·</td>';
+      const ex = here.filter((x) => x.subject !== '미응시');
+      if (!ex.length) return '<td class="rt-wait">대기(자습)</td>';
+      const bans = [...new Set(ex.map((x) => x.ban))];
+      return `<td class="rt-cell"${bans.length === 1 ? cellCss(bans[0]) : ''}>${bans.map((b) => h(classLbl(b))).join(' · ')}</td>`;
+    }).join(''));
+    const colg = `<colgroup><col style="width:9%"><col style="width:6%"><col style="width:10%"><col style="width:14%">${crs.map(() => `<col style="width:${(61 / crs.length).toFixed(2)}%">`).join('')}</colgroup>`;
+    return `<div class="page landscape fill rotpage ${slots.length > 8 ? 'dense' : ''}" data-sheet="학급 교체 편성표">
+      <div class="rt-top">${h(S.title())}</div>
+      <div class="rt-title">학급 교체 편성표</div>
+      <div class="rt-cap">① 반별 응시 교실 (학생 안내용) — 각 칸: 해당 반이 시험 보는 교실</div>
+      <table class="rt-tbl">${colg}<thead>${head(crs.map((r) => `<th>${h(classLbl(r.ban))}</th>`).join(''))}</thead><tbody>${t1}</tbody></table>
+      <div class="rt-cap">② 교실별 응시 학급 (감독 교사용) — 각 칸: 해당 교실에서 시험 보는 반</div>
+      <table class="rt-tbl">${colg}<thead>${head(crs.map((r) => `<th>${h(roomLbl(r))}</th>`).join(''))}</thead><tbody>${t2}</tbody></table>
+      ${S.school() ? `<div class="rt-school">${h(S.school())}</div>` : ''}
+    </div>`;
+  }
+
+  // ---------------------------------------------------------------- 10-11 시간 운영표 (학교 게시물 모양)
+  const OPS_COLORS = [['#2f6fb0', '#9fd3ec', '#2b64a8'], ['#6b4c9a', '#d6c9ec', '#7a2f86'], ['#cc3b3b', '#f6c3a9', '#d23b3b'], ['#2f855a', '#bfe5c9', '#2f855a'], ['#b7791f', '#f6dfaa', '#b7791f']];
+  function pageOps() {
+    const parse = (t) => { const m = String(t || '').match(/(\d{1,2}):(\d{2})\s*~\s*(\d{1,2}):(\d{2})/); return m ? [+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]] : null; };
+    const fmt = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    const ps = [];
+    for (let p = 1; p <= st().periods; p++) { const t = parse(st().times[C.slotKey(1, p)]); if (t) ps.push({ p, s: t[0], e: t[1], bell: t[0] - 10 }); }
+    if (!ps.length) return '<div class="empty"><p>2. 기초정보에 1일차 교시 시간을 넣으면 시간 운영표가 만들어집니다.</p></div>';
+    const b1 = ps[0].bell;
+    const time = (a, b) => `${fmt(a)} <span class="op-tilde">~</span> ${fmt(b)}`;
+    let rows = `<tr class="op-prep"><td class="op-k" colspan="2" rowspan="2">고사 준비</td><td class="op-t op-red">${time(b1 - 30, b1 - 20)}</td><td class="op-n op-red">개인사물 이동<br>학습자료 복도<br>(담임)</td></tr>
+      <tr class="op-prep"><td class="op-t op-red">${time(b1 - 20, b1 - 10)}</td><td class="op-n op-red">금속탐지기<br>전수 검사<br>(부담임)</td></tr>`;
+    ps.forEach((x, k) => {
+      const [bar, band, ink] = OPS_COLORS[k % OPS_COLORS.length];
+      rows += `<tr class="op-bell"><td class="op-no" rowspan="2" style="background:${bar}">${x.p}</td><td class="op-lbl" style="background:${band}">예비종</td><td class="op-t op-big" style="background:${band}">${fmt(x.bell)}</td><td class="op-n" style="background:${band}">학 생 착 석<br>감독관 입실<br>필기구 배부</td></tr>
+        <tr class="op-exam"><td class="op-lbl op-ex" style="color:${ink}">시험</td><td class="op-t op-huge" style="color:${ink}">${time(x.s, x.e)}</td><td class="op-n"></td></tr>`;
+      const nx = ps[k + 1];
+      if (nx) rows += `<tr class="op-break"><td class="op-k2" colspan="2">쉬는 시간</td><td class="op-t">${time(x.e, nx.bell)}</td><td class="op-n">교실 이동</td></tr>`;
+    });
+    const diff = [...new Set(S.slots().map((sl) => sl.day))].some((d) => ps.some((x) => String(st().times[C.slotKey(d, x.p)] || '').replace(/\s/g, '') !== String(st().times[C.slotKey(1, x.p)] || '').replace(/\s/g, '')));
+    return `<div class="page fill opspage" data-sheet="시간 운영표">
+      <div class="op-title"><span>${h(S.school() || '')} 정기고사 시간 운영</span></div>
+      <table class="op-tbl"><colgroup><col style="width:7%"><col style="width:17%"><col style="width:46%"><col style="width:30%"></colgroup>
+        <thead><tr><th colspan="2">교 시</th><th>시 험 시 간</th><th>비 고</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      ${diff ? '<p class="p-note">※ 날마다 교시 시간이 다르면 1일차 시간 기준입니다.</p>' : ''}
+    </div>`;
   }
 
   // ---------------------------------------------------------------- 9-2 고사실 응시현황표
@@ -500,6 +581,21 @@
         scopes = mode === 'guide' ? [['cur', '선택한 학생'], ['every', `위탁학생 전체 (${list.length}명)`]] : [['every', '연락 확인 명단']];
         break;
       }
+      case 'rot': {
+        const n = S.rotationSlots().length;
+        ctrl = `<button class="btn primary sm" data-act="o-rot-shuffle" title="반 전체가 시험 보는 교시마다 반을 자기 교실이 아닌 다른 교실로 무작위 배정합니다">🔀 학급 섞기</button>
+          <button class="btn outline sm" data-act="o-rot-restore" title="반을 모두 자기 반 교실로 되돌립니다">↺ 자기 반 교실로</button>
+          <span class="muted sm">${n ? `반 전체가 시험 보는 교시 ${n}개 · 섞으면 좌석배치도·응시현황 등 모든 출력물이 새 배치로 바뀝니다` : '반 전체가 한 교실에서 시험 보는 교시가 없습니다'}</span>`;
+        preview = pageRotation();
+        scopes = [['every', '학급 교체 편성표']];
+        break;
+      }
+      case 'ops': {
+        ctrl = '<span class="muted sm">2. 기초정보의 1일차 교시 시간으로 만듭니다. 예비종은 시험 10분 전, 고사 준비는 첫 예비종 30분 전부터입니다.</span>';
+        preview = pageOps();
+        scopes = [['every', '시간 운영표']];
+        break;
+      }
       case 'sp': {
         const list = spStudents(), mode = ui.spMode || 'guide';
         if (!list.some((x) => x.key === ui.spStu)) ui.spStu = list[0] ? list[0].key : '';
@@ -566,6 +662,8 @@
         if ((ui.indMode || 'guide') === 'list') return pageIndList();
         return (scope === 'cur' ? list.filter((x) => x.key === ui.indStu) : list).map(indGuide).join('');
       }
+      case 'rot': return pageRotation();
+      case 'ops': return pageOps();
       case 'sp': return (ui.spMode || 'guide') === 'list' ? pagesSpList() : pagesSpGuide(scope === 'cur' ? spStudents().filter((x) => x.key === ui.spStu) : spStudents());
       case 'label': { const ls = labels(); return pagesLabels(scope === 'cur' ? ls.filter((l) => l.n === ui.lbl) : ls); }
     }
@@ -573,7 +671,7 @@
   }
 
   // ---------------------------------------------------------------- 엑셀 저장 / PDF 저장
-  const TAB_NAME = { all: '전체시간표', room: '고사실응시현황', roomtt: '고사실시간표', seat: '좌석배치표', class: '학급별시간표', student: '학생별시간표', label: '봉투라벨', sp: '별도수험생' };
+  const TAB_NAME = { all: '전체시간표', room: '고사실응시현황', roomtt: '고사실시간표', seat: '좌석배치표', class: '학급별시간표', student: '학생별시간표', label: '봉투라벨', sp: '별도수험생', ind: '위탁학생', rot: '학급교체편성표', ops: '시간운영표' };
   const safeName = (s) => String(s).replace(/[\\/:*?"<>|[\]]/g, ' ').replace(/\s+/g, ' ').trim();
   const fileBase = (scopeLabel) => safeName(`${S.school() ? S.school() + '_' : ''}${S.title()}_${TAB_NAME[ui.tab]}_${scopeLabel}`);
 
@@ -758,6 +856,13 @@
     },
     actions: {
       'o-tab'(el) { ui.tab = el.dataset.tab; rerender(); },
+      async 'o-rot-shuffle'() {
+        if (!S.rotationSlots().length) return U.toast('반 전체가 한 교실에서 시험 보는 교시가 없습니다.', 'error');
+        if (!(await U.confirm('반 전체가 시험 보는 교시마다 반을 다른 교실로 무작위 배정할까요?\n\n좌석배치도·고사실 응시현황·학생별 시간표 등 모든 출력물이 새 배치로 바뀝니다. (되돌리기: [자기 반 교실로] 또는 Ctrl+Z)', '학급 섞기', '섞기'))) return;
+        const n = S.rotateClasses();
+        U.toast(n ? `${n}개 교시의 학급을 섞었습니다. 마음에 들 때까지 다시 눌러도 됩니다.` : '섞을 수 있는 교시가 없습니다. (좌석이 모자라거나 잠긴 칸)', n ? 'ok' : 'error');
+      },
+      'o-rot-restore'() { const n = S.rotateClasses({ restore: true }); U.toast(n ? `${n}개 교시를 자기 반 교실로 되돌렸습니다.` : '이미 모두 자기 반 교실입니다.', 'ok'); },
       'o-more'() { ui.pvMax = (ui.pvMax || PV_STEP) + PV_STEP; rerender(); },
       'out-print'() { if (!scopeReady()) return; doPrint(ui.scope); },
       'out-excel'() { if (!scopeReady()) return; exportExcel(ui.scope, ui.scopeLabel); },

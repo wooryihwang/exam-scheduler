@@ -316,6 +316,26 @@ const leftTest = () => t('전출(미재학) 학생: 자기 반 교실은 좌석�
   S.resetProject(S.currentProject().id);
 });
 
+const rotateTest = () => t('학급 섞기: 반 전체 시험은 다른 반 교실로 · 좌석도 새 배치로 · 되돌리기', () => {
+  S.newProject('교체'); S.importRows(C.parseNeis(window.Sample.sampleAoa(1)).rows, 'r.xlsx');
+  S.confirmRoster(); S.state.rooms.forEach((r) => { r.cap = 40; }); S.commit(); S.confirmBasic(); S.setAllEval(true); S.confirmSubjects();
+  S.ttAuto(false); S.confirmTimetable(); S.autoPlaceAll(true); S.confirmPlacement(); S.confirmSeats();
+  const slots = S.rotationSlots();
+  assert.ok(slots.length > 0, '반 전체 시험 교시가 있어야 함');
+  let n = 0, rnd = 0.37; const r = () => { rnd = (rnd * 9301 + 49297) % 233280 / 233280; return rnd; };
+  assert.ok(S.rotateClasses({ rnd: r }) > 0);
+  for (const sl of slots) {
+    for (const x of S.rotationCells(sl)) { assert.notStrictEqual(S.state.rooms[x.i].ban, x.ban, `${sl.title} ${x.ban} 자기 교실`); n++; }
+    // 응시현황(좌석)도 새 배치와 같음
+    const seat = S.state.seating.filter((q) => q.slot === sl.key && q.subject !== '미응시');
+    for (const x of S.rotationCells(sl)) assert.ok(seat.filter((q) => q.roomIndex === x.i).every((q) => q.ban === x.ban));
+  }
+  assert.ok(n > 0 && S.state.confirmed.seats, '확정 상태 유지');
+  S.rotateClasses({ restore: true });
+  for (const sl of slots) for (const x of S.rotationCells(sl)) assert.strictEqual(S.state.rooms[x.i].ban, x.ban, '자기 반 교실로');
+  S.resetProject(S.currentProject().id);
+});
+
 const industryTest = () => t('위탁학생: 3학년에서만 · 표시 기억 · 연락 확인', () => {
   const rows3 = C.parseNeis(window.Sample.sampleAoa(3)).rows;
   // 1학년 작업에서는 기능이 꺼짐
@@ -375,4 +395,4 @@ const cellLockTest = () => t('학생 배치 칸 잠금: 자동 배치·인원 �
   assert.strictEqual(S.toggleCellLock(slot.key, i), false);
 });
 
-Promise.all(pending).then(() => { resetTest(); industryTest(); cellLockTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });
+Promise.all(pending).then(() => { resetTest(); industryTest(); cellLockTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); rotateTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });

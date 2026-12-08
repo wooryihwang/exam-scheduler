@@ -1018,3 +1018,50 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .seat-grid.cards td.left-seat .seat-no { color: #94a3b8; }
 .page .ptbl.seat-list2 tr.left-row td { color: #94a3b8; background: #f8fafc; }
 .page .ptbl.seat-list2 tr.left-row td.nm { color: #64748b; letter-spacing: .15em; }
+
+/* 10-10 학급 교체 편성표 (학교 인쇄물 모양) */
+.page.rotpage { padding: 10mm 10mm 8mm; }
+.rotpage .rt-top { font-size: 9.5pt; font-weight: 700; color: #334155; }
+.rotpage .rt-title { text-align: center; font-size: 19pt; font-weight: 900; color: #c2185b; letter-spacing: .12em; margin: -1mm 0 2mm; }
+.rotpage .rt-cap { font-size: 10.5pt; font-weight: 800; color: #1f2937; margin: 2.5mm 0 1mm; }
+.rotpage .rt-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.6px solid #1f2937; }
+.rotpage .rt-tbl th, .rotpage .rt-tbl td { border: 1px solid #94a3b8; text-align: center; font-size: 10pt; padding: 1.4mm .6mm; line-height: 1.2; }
+.rotpage .rt-tbl thead th { background: #c9d2df; color: #1f2937; font-weight: 800; border-bottom: 1.6px solid #1f2937; }
+.rotpage .rt-tbl td.rt-date { font-weight: 900; color: #111; font-size: 10.5pt; }
+.rotpage .rt-tbl td.rt-day1 { background: #e3e8ef; } .rotpage .rt-tbl td.rt-day2 { background: #efe2d2; }
+.rotpage .rt-tbl td.rt-per { font-weight: 800; }
+.rotpage .rt-tbl td.rt-time { color: #475569; }
+.rotpage .rt-tbl td.rt-subj { font-weight: 900; color: #111; border-right: 1.6px solid #1f2937; }
+.rotpage .rt-tbl td.rt-cell { font-weight: 900; font-size: 10.5pt; }
+.rotpage .rt-tbl td.rt-wait { color: #a3abb7; background: #fff; font-weight: 500; }
+.rotpage .rt-school { text-align: center; font-size: 9pt; color: #64748b; margin-top: 2mm; }
+.rotpage, .rotpage * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* 10-11 시간 운영표 (게시물 모양) */
+.page.opspage { padding: 14mm 14mm 10mm; }
+.opspage .op-title { text-align: center; margin: 0 auto 5mm; }
+.opspage .op-title span { display: inline-block; font-size: 22pt; font-weight: 900; letter-spacing: .18em; padding: 1.5mm 4mm; border-top: 2.4px solid #1f2937; border-bottom: 2.4px solid #1f2937; border-image: linear-gradient(90deg, #c53030 0 30%, #1f2937 30% 70%, #2b6cb0 70% 100%) 1; }
+.opspage .op-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; border: 2.4px solid #1f2937; }
+.opspage .op-tbl th, .opspage .op-tbl td { border: 1.4px solid #1f2937; text-align: center; vertical-align: middle; }
+.opspage .op-tbl thead th { background: #d9def3; font-size: 15pt; font-weight: 900; letter-spacing: .3em; padding: 3mm 0; }
+.opspage .op-k { background: #f7edc4; color: #c53030; font-size: 17pt; font-weight: 900; }
+.opspage .op-prep td { background: #f7edc4; }
+.opspage .op-t { font-size: 18pt; font-weight: 900; padding: 3.5mm 1mm; letter-spacing: .02em; }
+.opspage .op-red { color: #d23b3b; }
+.opspage .op-n { font-size: 11.5pt; font-weight: 800; line-height: 1.35; padding: 2mm 1mm; }
+.opspage .op-no { color: #fff; font-size: 24pt; font-weight: 900; }
+.opspage .op-lbl { font-size: 17pt; font-weight: 900; }
+.opspage .op-ex { font-size: 19pt; }
+.opspage .op-big { font-size: 24pt; }
+.opspage .op-huge { font-size: 27pt; }
+.opspage .op-exam td { background: #fff; }
+.opspage .op-break td { background: #fff; font-size: 13pt; }
+.opspage .op-k2 { font-size: 15pt; font-weight: 900; letter-spacing: .25em; }
+.opspage .op-break .op-t { font-size: 17pt; }
+.opspage .op-tilde { font-weight: 600; margin: 0 1mm; }
+.opspage, .opspage * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* 교시가 많으면 한 장(가로 A4)에 들어가게 줄 간격을 좁힘 */
+.rotpage.dense { padding-top: 8mm; padding-bottom: 6mm; }
+.rotpage.dense .rt-title { font-size: 17pt; margin-bottom: 1mm; }
+.rotpage.dense .rt-cap { margin: 1.5mm 0 .8mm; font-size: 10pt; }
+.rotpage.dense .rt-tbl th, .rotpage.dense .rt-tbl td { padding: .75mm .5mm; font-size: 9.5pt; }
+.opspage .op-n { font-size: 13pt; }
