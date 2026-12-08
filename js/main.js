@@ -45,7 +45,7 @@
   const SEL_BADGE = { special: '선택' };
   function renderNav() {
     renderProjects();
-    const steps = views.filter((v) => v.id !== 'outputs' && v.id !== 'home');
+    const steps = views.filter((v) => v.id !== 'outputs' && v.id !== 'home' && !isHidden(v));
     const out = views.find((v) => v.id === 'outputs');
     document.getElementById('nav').innerHTML = '<div class="nav-sec">작성 단계</div>' + steps.map((v) => `
       <button class="nav-item ${v.id === current ? 'on' : ''} ${v.status() ? 'done' : ''}" data-act="go" data-view="${v.id}">
@@ -73,7 +73,11 @@
     if (note) note.innerHTML = si.mode === 'file' ? `자료는 이 컴퓨터의 <b>data 폴더</b>에 파일로 저장됩니다.<br><span class="muted" title="${h(si.dir)}">${h(si.dir)}</span>` : '데이터는 이 브라우저에만 저장되며 서버로 전송되지 않습니다.';
   }
 
+  /** 학년에 따라 감추는 단계 (1학년: 3. 과목현황·5. 학생과목) */
+  function isHidden(v) { return !!(v && v.hidden && v.hidden()); }
   function render(keepFocus) {
+    // 감춘 단계를 보고 있었으면 다음 단계로
+    if (isHidden(cur())) { const i = views.findIndex((v) => v.id === current); const nx = views.slice(i + 1).find((v) => !isHidden(v)); current = nx ? nx.id : 'roster'; history.replaceState(null, '', '#' + current); }
     // 학년별 배경색 (1 노랑, 2 초록, 3 빨강)
     const g = current === 'home' ? 0 : S.currentGrade();
     if (document.body.dataset.grade !== String(g || '')) document.body.dataset.grade = g || '';
@@ -92,7 +96,7 @@
       if (v) { b.classList.add('step-link'); b.dataset.act = 'go'; b.dataset.view = v.id; b.title = `${v.title} 단계로 이동`; }
     });
     // 2: 단계를 마쳤으면 아래에 '다음 단계 →'
-    const idx = views.findIndex((v) => v.id === current), nx = views[idx + 1];
+    const idx = views.findIndex((v) => v.id === current), nx = views.slice(idx + 1).find((v) => v.id !== 'home' && !isHidden(v));
     if (nx && cur().status() && !viewEl.querySelector('.empty')) viewEl.insertAdjacentHTML('beforeend', `<div class="next-step"><span class="muted">이 단계는 마쳤습니다.</span><button class="btn primary" data-act="go" data-view="${nx.id}">다음 단계: ${nx.no}. ${h(nx.title)} →</button></div>`);
     viewEl.querySelectorAll('input[type="search"][data-filter]').forEach(applyFilter);
     // 고사 시행 시간: 가려진 일차가 있을 때만 스크롤 안내 표시

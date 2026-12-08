@@ -474,7 +474,7 @@
           </div>
         </div>
         </fieldset>
-        ${bLock ? '' : banner('info', '입력을 마쳤으면 위의 <b>기초정보 확정</b>을 누르세요. 그다음 <b>3. 과목현황</b>을 확인합니다.')}`;
+        ${bLock ? '' : banner('info', S.currentGrade() === 1 ? '입력을 마쳤으면 위의 <b>기초정보 확정</b>을 누르세요. 그다음 <b>4. 평가과목</b>으로 이동합니다.' : '입력을 마쳤으면 위의 <b>기초정보 확정</b>을 누르세요. 그다음 <b>3. 과목현황</b>을 확인합니다.')}`;
     },
     actions: {
       'basic-confirm'() {
@@ -568,6 +568,8 @@
   // ================================================================ 3. 과목
   const subjects = {
     id: 'subjects', no: 3, title: '과목현황',
+    // 1학년은 공통과목이라 과목현황·학생과목 확인이 필요 없어 메뉴에서 감춤
+    hidden: () => S.currentGrade() === 1,
     status: () => st().confirmed.list,
     render() {
       const s = st();
@@ -639,7 +641,7 @@
       const s = st();
       if (!s.confirmed.roster) return stepHead(4, '평가 대상 과목 지정') + needFirst('먼저 학생편성현황을 확정하세요.', 'roster', '1. 학생편성현황');
       if (!s.confirmed.basic) return stepHead(4, '평가 대상 과목 지정') + needFirst('먼저 기초정보를 확정하세요.', 'basic', '2. 기초정보');
-      if (!s.confirmed.list && !s.confirmed.subjects) return stepHead(4, '평가 대상 과목 지정') + needFirst('먼저 과목현황을 확인하세요.', 'subjects', '3. 과목현황');
+      if (!s.confirmed.list && !s.confirmed.subjects && S.currentGrade() !== 1) return stepHead(4, '평가 대상 과목 지정') + needFirst('먼저 과목현황을 확인하세요.', 'subjects', '3. 과목현황');
       const locked = s.confirmed.subjects;
       const n = s.subjects.filter((x) => x.evaluate).length;
       const ev = s.subjects.filter((x) => s.evalSubjects.includes(x.name));
@@ -705,6 +707,7 @@
   // ================================================================ 5. 학생별 평가과목
   const stuSubj = {
     id: 'stuSubj', no: 5, title: '학생과목',
+    hidden: () => S.currentGrade() === 1,
     status: () => st().confirmed.subjects,
     render() {
       const s = st();
