@@ -177,16 +177,23 @@
     const ps = [];
     for (let p = 1; p <= st().periods; p++) { const t = parse(st().times[C.slotKey(1, p)]); if (t) ps.push({ p, s: t[0], e: t[1], bell: t[0] - 10 }); }
     if (!ps.length) return '<div class="empty"><p>2. 기초정보에 1일차 교시 시간을 넣으면 시간 운영표가 만들어집니다.</p></div>';
+    // 눌러서 고칠 수 있는 칸: 고사 준비 시간·예비종 시간·비고 (학년마다 저장, 비우면 기본값)
+    const ov = st().out.ops || {};
+    const val = (key, def) => (ov[key] != null && ov[key] !== '' ? ov[key] : def);
+    const ed = (key, def, one) => `<span class="op-ed" contenteditable="true" spellcheck="false" data-ops="${key}" data-def="${h(def)}"${one ? ' data-one="1"' : ''} title="눌러서 고칠 수 있습니다">${h(val(key, def)).replace(/\n/g, '<br>')}</span>`;
+    const hm = (t) => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+    ps.forEach((x) => { const b = hm(ov['bell' + x.p]); if (b != null) x.bell = b; });
     const b1 = ps[0].bell;
+    const span = (a, b) => `${fmt(a)} ~ ${fmt(b)}`;
     const time = (a, b) => `${fmt(a)} <span class="op-tilde">~</span> ${fmt(b)}`;
-    let rows = `<tr class="op-prep"><td class="op-k" colspan="2" rowspan="2">고사 준비</td><td class="op-t op-red">${time(b1 - 30, b1 - 20)}</td><td class="op-n op-red">개인사물 이동<br>학습자료 복도<br>(담임)</td></tr>
-      <tr class="op-prep"><td class="op-t op-red">${time(b1 - 20, b1 - 10)}</td><td class="op-n op-red">금속탐지기<br>전수 검사<br>(부담임)</td></tr>`;
+    let rows = `<tr class="op-prep"><td class="op-k" colspan="2" rowspan="2">고사 준비</td><td class="op-t op-red">${ed('prep1', span(b1 - 30, b1 - 20), true)}</td><td class="op-n op-red">${ed('prep1n', '개인사물 이동\n학습자료 복도\n(담임)')}</td></tr>
+      <tr class="op-prep"><td class="op-t op-red">${ed('prep2', span(b1 - 20, b1 - 10), true)}</td><td class="op-n op-red">${ed('prep2n', '금속탐지기\n전수 검사\n(부담임)')}</td></tr>`;
     ps.forEach((x, k) => {
       const [bar, band, ink] = OPS_COLORS[k % OPS_COLORS.length];
-      rows += `<tr class="op-bell"><td class="op-no" rowspan="2" style="background:${bar}">${x.p}</td><td class="op-lbl" style="background:${band}">예비종</td><td class="op-t op-big" style="background:${band}">${fmt(x.bell)}</td><td class="op-n" style="background:${band}">학 생 착 석<br>감독관 입실<br>필기구 배부</td></tr>
-        <tr class="op-exam"><td class="op-lbl op-ex" style="color:${ink}">시험</td><td class="op-t op-huge" style="color:${ink}">${time(x.s, x.e)}</td><td class="op-n"></td></tr>`;
+      rows += `<tr class="op-bell"><td class="op-no" rowspan="2" style="background:${bar}">${x.p}</td><td class="op-lbl" style="background:${band}">예비종</td><td class="op-t op-big" style="background:${band}">${ed('bell' + x.p, fmt(x.s - 10), true)}</td><td class="op-n" style="background:${band}">${ed('bell' + x.p + 'n', '학 생 착 석\n감독관 입실\n필기구 배부')}</td></tr>
+        <tr class="op-exam"><td class="op-lbl op-ex" style="color:${ink}">시험</td><td class="op-t op-huge" style="color:${ink}">${time(x.s, x.e)}</td><td class="op-n">${ed('ex' + x.p + 'n', '')}</td></tr>`;
       const nx = ps[k + 1];
-      if (nx) rows += `<tr class="op-break"><td class="op-k2" colspan="2">쉬는 시간</td><td class="op-t">${time(x.e, nx.bell)}</td><td class="op-n">교실 이동</td></tr>`;
+      if (nx) rows += `<tr class="op-break"><td class="op-k2" colspan="2">쉬는 시간</td><td class="op-t">${time(x.e, nx.bell)}</td><td class="op-n">${ed('br' + x.p + 'n', '교실 이동')}</td></tr>`;
     });
     const diff = [...new Set(S.slots().map((sl) => sl.day))].some((d) => ps.some((x) => String(st().times[C.slotKey(d, x.p)] || '').replace(/\s/g, '') !== String(st().times[C.slotKey(1, x.p)] || '').replace(/\s/g, '')));
     return `<div class="page fill opspage" data-sheet="시간 운영표">
@@ -592,7 +599,7 @@
         break;
       }
       case 'ops': {
-        ctrl = '<span class="muted sm">2. 기초정보의 1일차 교시 시간으로 만듭니다. 예비종은 시험 10분 전, 고사 준비는 첫 예비종 30분 전부터입니다.</span>';
+        ctrl = `<button class="btn outline sm" data-act="o-ops-reset" title="고친 고사 준비·예비종·비고를 모두 기본값으로 되돌립니다" ${Object.keys(st().out.ops || {}).length ? '' : 'disabled'}>↺ 기본값으로</button><span class="muted sm">✎ <b>고사 준비 시간·예비종·비고</b> 칸을 눌러 바로 고칠 수 있습니다. 시험 시간은 2. 기초정보 1일차 시간 그대로입니다.</span>`;
         preview = pageOps();
         scopes = [['every', '시간 운영표']];
         break;
@@ -857,6 +864,7 @@
     },
     actions: {
       'o-tab'(el) { ui.tab = el.dataset.tab; rerender(); },
+      'o-ops-reset'() { S.setOut('ops', {}); U.toast('시간 운영표를 기본값으로 되돌렸습니다.', 'ok'); },
       async 'o-rot-shuffle'() {
         if (!S.rotationSlots().length) return U.toast('반 전체가 한 교실에서 시험 보는 교시가 없습니다.', 'error');
         if (!(await U.confirm('반 전체가 시험 보는 교시마다 반을 다른 교실로 무작위 배정할까요?\n\n좌석배치도·고사실 응시현황·학생별 시간표 등 모든 출력물이 새 배치로 바뀝니다. (되돌리기: [자기 반 교실로] 또는 Ctrl+Z)', '학급 섞기', '섞기'))) return;
@@ -913,6 +921,21 @@
   Views.list.push(outputs);
   Views.setOutputsRerender = (f) => { rerender = f; };
   // 사이드바 '인쇄 및 출력물' 하위 메뉴
+  // 시간 운영표: 칸을 고치고 나가면 저장 (비우거나 기본값과 같으면 기본값으로)
+  document.addEventListener('focusout', (e) => {
+    const el = e.target && e.target.closest && e.target.closest('[data-ops]');
+    if (!el || !el.closest('.preview')) return;
+    const v = el.innerText.replace(/ /g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    const cur = { ...(st().out.ops || {}) }, k = el.dataset.ops;
+    if (!v || v === el.dataset.def) delete cur[k]; else cur[k] = v;
+    if (JSON.stringify(cur) !== JSON.stringify(st().out.ops || {})) S.setOut('ops', cur);
+  });
+  document.addEventListener('keydown', (e) => {
+    const el = e.target && e.target.closest && e.target.closest('[data-ops]');
+    if (!el) return;
+    if (e.key === 'Escape') { el.textContent = el.dataset.def; el.blur(); }
+    else if (e.key === 'Enter' && el.dataset.one) { e.preventDefault(); el.blur(); }
+  });
   Views.outputsTabs = () => tabs();
   Views.outputsTab = () => ui.tab;
   Views.setOutputsTab = (k) => { if (tabs().some(([x]) => x === k)) ui.tab = k; };

@@ -1065,3 +1065,9 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .rotpage.dense .rt-cap { margin: 1.5mm 0 .8mm; font-size: 10pt; }
 .rotpage.dense .rt-tbl th, .rotpage.dense .rt-tbl td { padding: .75mm .5mm; font-size: 9.5pt; }
 .opspage .op-n { font-size: 13pt; }
+/* 10-10 시간 운영표: 눌러서 고치는 칸 (미리보기에서만 표시) */
+.opspage .op-ed { outline: none; border-radius: 1.5mm; padding: 0 1mm; display: inline-block; min-width: 8mm; min-height: 1em; }
+.preview .opspage .op-ed { cursor: text; box-shadow: 0 0 0 1px rgba(148, 163, 184, .0) inset; transition: box-shadow .12s, background .12s; }
+.preview .opspage .op-ed:hover { box-shadow: 0 0 0 1.5px #f59e0b inset; background: rgba(254, 243, 199, .55); }
+.preview .opspage .op-ed:focus { box-shadow: 0 0 0 2px #2563eb inset; background: #fff; }
+.preview .opspage .op-ed:empty::before { content: '＋'; color: #cbd5e1; }
