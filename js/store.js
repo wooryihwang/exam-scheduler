@@ -39,6 +39,7 @@
     out: { seatRows: 0, seatOrder: 'col', seatList: true, slipNoteOn: true, slipNote: DEFAULT_SLIP_NOTE, slipSeat: true, labelStyle: 'big', paper: 'A4', secLabel: 'num' },
     plLocks: [],          // 학생 배치에서 잠근 교시 (자동 배치가 바꾸지 않음)
     cellLocks: [],        // 학생 배치에서 잠근 칸 '회차key|고사실번호' (자동 배치·인원 맞추기·비우기·편집이 바꾸지 않음)
+    cellLockLists: {},    // 잠근 칸의 학생 명단 { '회차key|고사실번호': [학생key] } — 잠글 때 그대로 지킨다
     subjectCodes: {},
     industryContact: {},  // 위탁학생 담임 연락 확인: { 학생key: { at: 시각 } } (시험마다 새로)
     leftStudents: [],     // 편성현황의 미재학(전출·자퇴) 학생 [{ ban, num }] — 자기 반 교실 좌석표에 '전출'로 비워 둠
@@ -803,7 +804,9 @@
     isCellLocked: (slotKey, i) => (state.cellLocks || []).includes(`${slotKey}|${i}`),
     toggleCellLock(slotKey, i) {
       const k = `${slotKey}|${i}`, l = new Set(state.cellLocks || []);
-      if (l.has(k)) l.delete(k); else l.add(k);
+      state.cellLockLists = state.cellLockLists || {};
+      if (l.has(k)) { l.delete(k); delete state.cellLockLists[k]; }
+      else { l.add(k); const slot = S.slots().find((x) => x.key === slotKey); if (slot) state.cellLockLists[k] = lockList(slot, i); }
       state.cellLocks = [...l]; commit();
       return l.has(k);
     },
@@ -1221,11 +1224,26 @@
    * 고사실 배치가 바뀐 회차의 정원 맞추기: 정원을 넘는 인원을 같은 과목 시험실(자습실끼리)의 빈자리로 자동 이동.
    * 그 회차의 학생 이동 내역은 새로 계산한 것으로 바꾼다. → { moved, unresolved }
    */
+  /** 잠근 칸에 지금 들어 있는 학생 key 목록 */
+  function lockList(slot, i) {
+    cache.clear();
+    const r = S.roster(slot).rooms.get(i);
+    return r ? r.list.map((s) => C.studentKey(s.ban, s.num)) : [];
+  }
   function rebalance(slotKey, even = false) {
     const slot = C.placeSlots(state.timetable).find((x) => x.key === slotKey);
     if (!slot) return { moved: 0, unresolved: [] };
     cache.clear();
-    const ctx = { rooms: state.rooms, sbMap: C.subjectBanMap(state.subjectClasses), students: S.students(), idx: C.studentIndex(state.rows), waitMode: state.options.waitMode, locked: S.cellLockSet(slotKey), prevMoves: (state.moves || {})[slotKey] || {}, even };
+    // 잠근 칸의 학생 명단 (예전에 잠가 명단이 없으면 지금 명단을 기록)
+    const L = S.cellLockSet(slotKey), lockedLists = {};
+    state.cellLockLists = state.cellLockLists || {};
+    for (const i of L) {
+      const k = `${slotKey}|${i}`;
+      if (!state.cellLockLists[k]) state.cellLockLists[k] = lockList(slot, i);
+      lockedLists[i] = state.cellLockLists[k];
+    }
+    cache.clear();
+    const ctx = { rooms: state.rooms, sbMap: C.subjectBanMap(state.subjectClasses), students: S.students(), idx: C.studentIndex(state.rows), waitMode: state.options.waitMode, locked: L, lockedLists, prevMoves: (state.moves || {})[slotKey] || {}, even };
     const r = C.balanceMoves(ctx, slot, S.cells(slotKey));
     if (r.moved) state.moves[slotKey] = r.moves; else delete state.moves[slotKey];
     return r;

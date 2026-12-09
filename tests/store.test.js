@@ -395,4 +395,46 @@ const cellLockTest = () => t('학생 배치 칸 잠금: 자동 배치·인원 �
   assert.strictEqual(S.toggleCellLock(slot.key, i), false);
 });
 
-Promise.all(pending).then(() => { resetTest(); industryTest(); cellLockTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); rotateTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });
+const cellLockRosterTest = () => t('잠근 대기실: 옆 대기실을 바꾸고 인원 맞추기·자동 배치해도 학생 명단 그대로', () => {
+  S.newProject('칸명단'); S.importRows(rows, 'k2.xlsx');
+  S.confirmRoster(); S.setAllEval(true); S.confirmSubjects();
+  S.state.dates[0] = S.state.dates[0] || '2026-10-12';
+  S.ttAuto(false); S.confirmTimetable();
+  S.autoPlaceAll(true);
+  const waits = (k) => S.cells(k).map((v, i) => (C.parseCell(v).type === 'wait' ? i : -1)).filter((i) => i >= 0);
+  // 인원 맞추기로 학생이 다른 대기실로 옮겨 간 대기실 a 와, 받은 대기실 b 를 찾는다
+  let slot = null, a = -1, b = -1;
+  for (const x of S.slots()) {
+    if (!x.subjects.length || waits(x.key).length < 3) continue;
+    S.rebalance(x.key);
+    const base = S.rosterBase(x), mv = S.state.moves[x.key] || {};
+    for (const [i, r] of base.rooms) {
+      if (r.kind !== 'wait') continue;
+      const out = r.list.map((s) => mv[C.studentKey(s.ban, s.num)]).find((to) => to != null && +to !== i);
+      if (out != null) { slot = x; a = i; b = +out; break; }
+    }
+    if (slot) break;
+  }
+  assert.ok(slot, '학생이 옮겨 간 대기실이 있어야 함');
+  const names = (i) => S.roster(slot).rooms.get(i).list.map((s) => C.studentKey(s.ban, s.num)).sort().join(',');
+  const want = names(a);
+  assert.ok(want.length > 0);
+  S.toggleCellLock(slot.key, a);
+  // 옆 대기실을 빈 교실로 옮기고(또는 지우고) 인원 맞추기
+  const free = S.cells(slot.key).findIndex((v, i) => !v && S.state.rooms[i] && S.state.rooms[i].name && Number(S.state.rooms[i].cap) > 0);
+  const vb = S.cells(slot.key)[b];
+  S.setCell(slot.key, b, '');
+  if (free >= 0) S.setCell(slot.key, free, vb);
+  assert.strictEqual(names(a), want, '옆 칸을 바꾼 뒤에도 그대로');
+  S.rebalance(slot.key);
+  assert.strictEqual(names(a), want, '인원 맞추기 뒤에도 그대로');
+  S.autoPlace(slot, false);
+  assert.strictEqual(names(a), want, '자동 배치 뒤에도 그대로');
+  // 자습 학생은 빠짐없이 한 번씩
+  const all = [...S.roster(slot).rooms.values()].filter((r) => r.kind === 'wait').flatMap((r) => r.list.map((s) => C.studentKey(s.ban, s.num)));
+  assert.strictEqual(new Set(all).size, all.length, '같은 학생이 두 번 들어가지 않음');
+  S.toggleCellLock(slot.key, a);
+  assert.ok(!S.state.cellLockLists[`${slot.key}|${a}`], '잠금을 풀면 명단 기록도 지움');
+});
+
+Promise.all(pending).then(() => { resetTest(); industryTest(); cellLockTest(); cellLockRosterTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); rotateTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });

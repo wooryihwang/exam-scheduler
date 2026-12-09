@@ -1200,6 +1200,7 @@
     for (const [i, r] of slotRoster(ctx, slot, cells, {}).rooms) for (const p of r.list) homeOf.set(studentKey(p.ban, p.num), i);
     // 시험실 정원은 그 분반 원래 인원(학생 이동 전) 이상 → 분반을 다른 교실로 나누지 않음
     const cap = (i) => Number(rooms[i].cap) || Infinity;
+    const pinned = pinLockedLists(ctx, base, cap);
     const groups = new Map(); // 같은 과목 시험실끼리, 자습실끼리. 시험실 정원은 그 분반 인원 이상이라 분반 학생을 다른 교실로 나누지 않음 (잠긴 칸 제외)
     for (const [i, r] of base.rooms) {
       if (ctx.locked && ctx.locked.has(i)) continue;
@@ -1272,7 +1273,56 @@
         }
       }
     }
+    if (pinned) {
+      // 잠근 칸 명단을 지켰으면, 최종 명단과 원래 자리를 비교해 학생 이동을 다시 적는다
+      const fin = new Map();
+      for (const [i, r] of base.rooms) if (ctx.locked.has(i)) fin.set(i, r.list);
+      for (const list of groups.values()) for (const x of list) fin.set(x.i, x.list);
+      const out = {};
+      for (const [i, list] of fin) for (const s of list) { const k = studentKey(s.ban, s.num); if (homeOf.get(k) !== i) out[k] = i; }
+      return { moves: out, moved: Object.keys(out).length, unresolved };
+    }
     return { moves, moved, unresolved };
+  }
+
+  /**
+   * 잠근 칸은 잠글 때의 학생 명단 그대로: 명단의 학생은 그 교실로 데려오고, 명단에 없는 학생은 같은 종류의
+   * 잠기지 않은 교실(빈자리 많은 곳)로 내보낸다. base 명단을 고친다. 고친 것이 있으면 true
+   */
+  function pinLockedLists(ctx, base, cap) {
+    const lists = ctx.lockedLists;
+    if (!ctx.locked || !ctx.locked.size || !lists) return false;
+    const key = (s) => studentKey(s.ban, s.num);
+    const pin = new Map();
+    for (const i of ctx.locked) if (lists[i] && base.rooms.get(i)) for (const k of lists[i]) pin.set(k, i);
+    if (!pin.size) return false;
+    const same = (a, b) => a.kind === b.kind && (a.kind === 'wait' || a.subject === b.subject);
+    // 1) 명단의 학생을 잠근 교실로
+    for (const [j, r] of base.rooms) {
+      for (let n = r.list.length - 1; n >= 0; n--) {
+        const i = pin.get(key(r.list[n]));
+        if (i == null || i === j) continue;
+        const to = base.rooms.get(i);
+        if (!same(to, r)) continue;
+        to.list.push(r.list.splice(n, 1)[0]);
+      }
+    }
+    // 2) 명단에 없는 학생은 잠기지 않은 같은 종류 교실로
+    for (const i of ctx.locked) {
+      const r = base.rooms.get(i);
+      if (!r || !lists[i]) continue;
+      const extra = r.list.filter((s) => pin.get(key(s)) !== i);
+      if (!extra.length) continue;
+      const cands = [...base.rooms].filter(([j, x]) => !ctx.locked.has(j) && same(x, r));
+      if (!cands.length) continue;
+      r.list = r.list.filter((s) => pin.get(key(s)) === i);
+      for (const s of extra) {
+        const [, x] = cands.slice().sort((a, b) => (cap(b[0]) - b[1].list.length) - (cap(a[0]) - a[1].list.length) || a[0] - b[0])[0];
+        x.list.push(s);
+      }
+     
+    }
+    return true;
   }
 
   /**
