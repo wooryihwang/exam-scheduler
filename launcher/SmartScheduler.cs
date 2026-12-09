@@ -5,6 +5,9 @@
 // - 작업 내용은 전용 프로필(%LOCALAPPDATA%\SmartScheduler\profile)의 브라우저 저장소에 남는다.
 //   앱 파일은 실행할 때마다 새로 풀지만 프로필은 지우지 않으므로 작업이 유지된다.
 // - 이미 실행 중이면 새 창을 띄우지 않고 기존 창을 앞으로 가져온다.
+// - 작업 파일 저장: 창이 떠 있는 동안 이 컴퓨터 안(127.0.0.1)에서만 받는 작은 저장 창구를 열어,
+//   exe 가 있는 폴더 안(고사프로그램데이터\N학년 자동저장)에 JSON 파일을 쓴다.
+//   실행할 때마다 새로 만든 열쇠(token)를 가진 이 앱만 쓸 수 있고, exe 폴더 밖·JSON 이 아닌 파일은 쓰지 않는다.
 // 빌드: build.bat
 using System;
 using System.Collections.Generic;
@@ -12,10 +15,13 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Management;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -82,6 +88,11 @@ static class SmartScheduler
             }
 
             string url = new Uri(Path.Combine(appDir, "index.html")).AbsoluteUri;
+            // 프로그램 폴더 저장 창구 (exe 가 있는 폴더)
+            string progDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            string token = Guid.NewGuid().ToString("N");
+            int port = SaveServer.Start(progDir, token);
+            if (port > 0) url += "?svc=" + port + "&tok=" + token;
             var extra = new StringBuilder();
             foreach (string a in args)                            // 점검용: --url=... 또는 추가 브라우저 옵션
             {
@@ -96,6 +107,13 @@ static class SmartScheduler
             sb.Append(extra);
 
             Process.Start(new ProcessStartInfo(browser, sb.ToString()) { UseShellExecute = false });
+            // 저장 창구가 열려 있으면, 프로그램 창이 닫힐 때까지 기다렸다가 끝낸다
+            if (port > 0)
+            {
+                Thread.Sleep(8000);
+                int gone = 0;
+                while (gone < 2) { Thread.Sleep(3000); gone = FindRunning(profile).Count > 0 ? 0 : gone + 1; }
+            }
             return 0;
         }
         catch (Exception e)
@@ -172,5 +190,130 @@ static class SmartScheduler
         if (IsIconic(found)) ShowWindow(found, 9);   // SW_RESTORE
         SetForegroundWindow(found);
         return true;
+    }
+}
+
+// 프로그램 폴더 저장 창구: 127.0.0.1 에서만, 열쇠(X-Exam-Token)가 맞는 요청만, exe 폴더 안 .json 만
+static class SaveServer
+{
+    static string Root, Token;
+    static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+
+    public static int Start(string root, string token)
+    {
+        Root = Path.GetFullPath(root).TrimEnd('\\'); Token = token;
+        for (int port = 18766; port < 18800; port++)
+        {
+            try
+            {
+                var l = new TcpListener(IPAddress.Loopback, port);
+                l.Start();
+                new Thread(() => Loop(l)) { IsBackground = true }.Start();
+                return port;
+            }
+            catch { }
+        }
+        return 0;
+    }
+
+    static void Loop(TcpListener l)
+    {
+        while (true)
+        {
+            TcpClient c;
+            try { c = l.AcceptTcpClient(); } catch { return; }
+            ThreadPool.QueueUserWorkItem(_ => { try { Handle(c); } catch { } finally { c.Close(); } });
+        }
+    }
+
+    static void Handle(TcpClient c)
+    {
+        NetworkStream s = c.GetStream();
+        s.ReadTimeout = 15000;
+        // 머리글 읽기
+        var head = new MemoryStream();
+        int b, n = 0;
+        while ((b = s.ReadByte()) >= 0)
+        {
+            head.WriteByte((byte)b);
+            n = (b == '\r' || b == '\n') ? n + 1 : 0;
+            if (n == 4 || head.Length > 65536) break;
+        }
+        string[] lines = Encoding.UTF8.GetString(head.ToArray()).Split(new[] { "\r\n" }, StringSplitOptions.None);
+        string[] first = lines[0].Split(' ');
+        if (first.Length < 2) return;
+        string method = first[0], path = first[1].Split('?')[0];
+        var hd = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 1; i < lines.Length; i++) { int k = lines[i].IndexOf(':'); if (k > 0) hd[lines[i].Substring(0, k).Trim()] = lines[i].Substring(k + 1).Trim(); }
+        if (method == "OPTIONS") { Send(s, 204, null); return; }
+        string tok; if (!hd.TryGetValue("X-Exam-Token", out tok) || tok != Token) { Send(s, 403, new Dictionary<string, object> { { "ok", false } }); return; }
+        if (method == "GET" && path == "/api/ping")
+        {
+            bool writable = true;
+            try { string t = Path.Combine(Root, ".쓰기확인"); File.WriteAllText(t, ""); File.Delete(t); } catch { writable = false; }
+            Send(s, 200, new Dictionary<string, object> { { "ok", true }, { "dir", Root }, { "writable", writable } });
+            return;
+        }
+        if (method != "POST") { Send(s, 404, new Dictionary<string, object> { { "ok", false } }); return; }
+        string lenS; int len = 0;
+        if (hd.TryGetValue("Content-Length", out lenS)) int.TryParse(lenS, out len);
+        if (len < 0 || len > 64 * 1024 * 1024) { Send(s, 413, new Dictionary<string, object> { { "ok", false } }); return; }
+        byte[] body = new byte[len]; int got = 0;
+        while (got < len) { int r = s.Read(body, got, len - got); if (r <= 0) break; got += r; }
+        var req = Json.Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(body, 0, got));
+        string full = SafePath(req != null && req.ContainsKey("path") ? Convert.ToString(req["path"]) : "");
+        if (full == null) { Send(s, 400, new Dictionary<string, object> { { "ok", false }, { "error", "path" } }); return; }
+        try
+        {
+            if (path == "/api/file")
+            {
+                if (!full.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) { Send(s, 400, new Dictionary<string, object> { { "ok", false } }); return; }
+                Directory.CreateDirectory(Path.GetDirectoryName(full));
+                File.WriteAllText(full, req.ContainsKey("data") ? Convert.ToString(req["data"]) : "", new UTF8Encoding(false));
+                Send(s, 200, new Dictionary<string, object> { { "ok", true } });
+            }
+            else if (path == "/api/list")
+            {
+                var names = new List<string>();
+                if (Directory.Exists(full)) foreach (string f in Directory.GetFiles(full, "*.json")) names.Add(Path.GetFileName(f));
+                names.Sort(StringComparer.Ordinal);
+                Send(s, 200, new Dictionary<string, object> { { "ok", true }, { "names", names } });
+            }
+            else if (path == "/api/remove")
+            {
+                if (full.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && File.Exists(full)) File.Delete(full);
+                Send(s, 200, new Dictionary<string, object> { { "ok", true } });
+            }
+            else Send(s, 404, new Dictionary<string, object> { { "ok", false } });
+        }
+        catch (Exception e) { Send(s, 500, new Dictionary<string, object> { { "ok", false }, { "error", e.Message } }); }
+    }
+
+    /** exe 폴더 안의 경로만 (밖으로 나가거나 드라이브를 바꾸면 null) */
+    static string SafePath(string rel)
+    {
+        rel = (rel ?? "").Replace('\\', '/').Trim('/');
+        if (rel.Length == 0 || rel.Contains(":")) return null;
+        foreach (string part in rel.Split('/')) if (part == ".." || part == ".") return null;
+        string full = Path.GetFullPath(Path.Combine(Root, rel.Replace('/', '\\')));
+        return full.StartsWith(Root + "\\", StringComparison.OrdinalIgnoreCase) ? full : null;
+    }
+
+    static void Send(NetworkStream s, int code, object obj)
+    {
+        byte[] body = obj == null ? new byte[0] : Encoding.UTF8.GetBytes(Json.Serialize(obj));
+        string status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : "Error";
+        string head = "HTTP/1.1 " + code + " " + status + "\r\n"
+            + "Content-Type: application/json; charset=utf-8\r\n"
+            + "Content-Length: " + body.Length + "\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
+            + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+            + "Access-Control-Allow-Headers: Content-Type, X-Exam-Token\r\n"
+            + "Access-Control-Allow-Private-Network: true\r\n"
+            + "Cache-Control: no-store\r\n"
+            + "Connection: close\r\n\r\n";
+        byte[] h = Encoding.ASCII.GetBytes(head);
+        s.Write(h, 0, h.Length);
+        if (body.Length > 0) s.Write(body, 0, body.Length);
     }
 }

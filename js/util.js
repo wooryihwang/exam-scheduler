@@ -93,32 +93,54 @@
     };
   });
   let saveDir = null;
-  const saveDirLoaded = kv('readonly', (s) => s.get('saveDir')).then((x) => { saveDir = x || null; }).catch(() => {});
+  // 프로그램 폴더 저장: 실행 파일(exe)이나 로컬 서버(serve.py)로 열면, 프로그램이 있는 폴더 안에 바로 저장한다.
+  // exe 는 주소에 ?svc=포트&tok=열쇠 를 붙여 열고, 로컬 서버는 같은 주소의 /api 를 쓴다. 웹판(인터넷 주소)은 해당 없음.
+  const svc = (() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      if (location.protocol === 'file:' && q.get('svc')) return { base: `http://127.0.0.1:${q.get('svc')}`, token: q.get('tok') || '' };
+      if (/^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return { base: '', token: 'local' };
+    } catch (e) { /* 무시 */ }
+    return null;
+  })();
+  let server = null; // { base, token, dir: 프로그램 폴더 전체 경로 }
+  const serverLoaded = svc
+    ? fetch(`${svc.base}/api/ping`, { headers: { 'X-Exam-Token': svc.token } }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.ok && j.writable !== false) server = { ...svc, dir: j.dir }; }).catch(() => {})
+    : Promise.resolve();
+  const api = (path, body) => fetch(`${server.base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Exam-Token': server.token }, body: JSON.stringify(body) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+  const saveDirLoaded = Promise.all([kv('readonly', (s) => s.get('saveDir')).then((x) => { saveDir = x || null; }).catch(() => {}), serverLoaded]);
   const safeFolder = (s) => String(s || '').replace(/[\\/:*?"<>|]/g, '').trim();
-  // [폴더 이름]: 고른 폴더가 바로 그 폴더(예: 문서 안의 고사프로그램데이터)면 한 번 더 만들지 않음
+  // [폴더 이름]: 고른 폴더가 바로 그 폴더(예: 고사프로그램데이터)면 한 번 더 만들지 않음
   const mainFolder = () => { const f = safeFolder(window.Store && Store.saveFolder ? Store.saveFolder() : ''); return saveDir && f && saveDir.name === f ? '' : f; };
+  const relPath = (sub2, name) => [safeFolder(window.Store && Store.saveFolder ? Store.saveFolder() : '') || '고사프로그램데이터', safeFolder(sub2), name].filter(Boolean).join('/');
   U.saveDir = {
     supported: typeof window.showDirectoryPicker === 'function',
     loaded: saveDirLoaded,
+    /** 프로그램 폴더에 저장하는 중인가 (직접 고른 폴더가 없을 때) */
+    isProgram: () => !saveDir && !!server,
+    /** 프로그램 폴더 전체 경로 ('' = 해당 없음) */
+    programDir: () => (server ? server.dir : ''),
     /** 고른 폴더 이름 ('' = 안 고름) */
-    name: () => (saveDir ? saveDir.name : ''),
-    /** 저장 폴더를 골라 두었는가 */
-    has: () => !!saveDir,
-    /** 저장 위치 안내 글자: '문서\\고사시간표 작업파일' (+ '\\1학년') */
+    name: () => (saveDir ? saveDir.name : server ? server.dir : ''),
+    /** 저장할 곳이 있는가 (고른 폴더 또는 프로그램 폴더) */
+    has: () => !!saveDir || !!server,
+    /** 저장 위치 안내 글자: 'E:\\프로그램\\고사프로그램데이터' (+ '\\1학년 자동저장') */
     where: (sub2) => {
-      if (!saveDir) return '';
-      const parts = [saveDir.name, mainFolder(), safeFolder(sub2)].filter(Boolean);
-      return parts.join('\\');
+      if (saveDir) return [saveDir.name, mainFolder(), safeFolder(sub2)].filter(Boolean).join('\\');
+      if (server) return [server.dir, ...relPath(sub2, '').split('/')].filter(Boolean).join('\\');
+      return '';
     },
     /** 폴더 자동 저장 상태 (main.js 가 채움): perm 'granted'|'prompt'|'denied'|'none', last 마지막 저장 시각 */
     status: { perm: 'none', last: 0 },
-    async permission() { await saveDirLoaded; if (!saveDir) return 'none'; try { return await saveDir.queryPermission({ mode: 'readwrite' }); } catch (e) { return 'denied'; } },
+    async permission() { await saveDirLoaded; if (!saveDir) return server ? 'granted' : 'none'; try { return await saveDir.queryPermission({ mode: 'readwrite' }); } catch (e) { return 'denied'; } },
     /** 사용자가 누른 순간에만 부를 수 있음 (브라우저 권한 창) */
-    async request() { await saveDirLoaded; if (!saveDir) return 'none'; try { return await saveDir.requestPermission({ mode: 'readwrite' }); } catch (e) { return 'denied'; } },
+    async request() { await saveDirLoaded; if (!saveDir) return server ? 'granted' : 'none'; try { return await saveDir.requestPermission({ mode: 'readwrite' }); } catch (e) { return 'denied'; } },
     /** 자동 저장용: 권한이 이미 있을 때만 조용히 쓴다. 성공하면 저장 위치 글자 */
     writeAuto: (name, data, sub2, replace) => writeToSaveDir(name, data instanceof Blob ? data : new Blob([data], { type: 'application/json' }), sub2, false, replace),
     /** 학년 폴더 안의 파일 이름들 (최근 것부터). 권한이 없거나 폴더가 없으면 null */
     async list(sub2) {
+      await saveDirLoaded;
+      if (!saveDir && server) { try { const r = await api('/api/list', { path: relPath(sub2, '') }); return (r.names || []).sort().reverse(); } catch (e) { return null; } }
       const d = await subDir(sub2, false); if (!d) return null;
       const names = [];
       try { for await (const [n, hd] of d.entries()) if (hd.kind === 'file' && /\.json$/i.test(n)) names.push(n); } catch (e) { return null; }
@@ -126,20 +148,20 @@
     },
     /** 학년 폴더에서 pattern 에 맞는 파일을 최근 keep 개만 남기고 지운다 (자동 저장 파일만) */
     async prune(sub2, pattern, keep) {
+      const all = await U.saveDir.list(sub2); if (!all) return 0;
+      const old = all.filter((n) => pattern.test(n)).slice(keep);
+      if (!saveDir && server) { for (const n of old) { try { await api('/api/remove', { path: relPath(sub2, n) }); } catch (e) { /* 무시 */ } } return old.length; }
       const d = await subDir(sub2, false); if (!d) return 0;
-      const names = [];
-      try { for await (const [n, hd] of d.entries()) if (hd.kind === 'file' && pattern.test(n)) names.push(n); } catch (e) { return 0; }
-      const old = names.sort().reverse().slice(keep);
       for (const n of old) { try { await d.removeEntry(n); } catch (e) { /* 무시 */ } }
       return old.length;
     },
     async pick() {
-      // 처음에는 '문서' 폴더에서 열림 → 문서를 고르면 그 안에 [고사프로그램데이터] 폴더를 만들어 저장
-      const hd = await window.showDirectoryPicker({ id: 'exam-save', mode: 'readwrite', startIn: 'documents' });
+      const hd = await window.showDirectoryPicker({ id: 'exam-save', mode: 'readwrite' });
       saveDir = hd;
       try { await kv('readwrite', (s) => s.put(hd, 'saveDir')); } catch (e) { /* 기억 못 해도 이번 실행에서는 씀 */ }
       return hd.name;
     },
+    /** 고른 폴더를 해제 → 프로그램 폴더(있으면) 또는 다운로드 폴더 */
     async clear() { saveDir = null; try { await kv('readwrite', (s) => s.delete('saveDir')); } catch (e) { /* 무시 */ } },
   };
   /** [고른 폴더]\[폴더 이름]\[sub2] 폴더 핸들 (권한이 이미 있을 때만). create 면 없으면 만든다 */
@@ -153,9 +175,17 @@
       return d;
     } catch (e) { return null; }
   }
-  /** 고른 폴더에 파일을 쓴다. replace: 새로 쓴 뒤 지울 예전 파일 이름. 성공하면 저장 위치 글자, 아니면 '' */
+  /** 저장 폴더에 파일을 쓴다. replace: 새로 쓴 뒤 지울 예전 파일 이름. 성공하면 저장 위치 글자, 아니면 '' */
   async function writeToSaveDir(name, blob, sub2, ask = true, replace = '') {
     await saveDirLoaded;
+    if (!saveDir && server) {
+      try {
+        await api('/api/file', { path: relPath(sub2, name), data: await blob.text() });
+        if (replace && replace !== name) { try { await api('/api/remove', { path: relPath(sub2, replace) }); } catch (e) { /* 이미 없음 */ } }
+        U.saveDir.status.perm = 'granted'; U.saveDir.status.last = Date.now();
+        return U.saveDir.where(sub2);
+      } catch (e) { return ''; }
+    }
     if (!saveDir) return '';
     try {
       let perm = await saveDir.queryPermission({ mode: 'readwrite' });
@@ -171,7 +201,7 @@
       return U.saveDir.where(sub2);
     } catch (e) { return ''; }
   }
-  /** 작업 파일(JSON) 저장: 저장 폴더를 골라 두었으면 그 폴더에, 아니면 다운로드 폴더로 */
+  /** 작업 파일(JSON) 저장: 저장 폴더(고른 폴더 또는 프로그램 폴더)에, 없으면 다운로드 폴더로 */
   U.saveWork = async (name, data, sub2) => {
     const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/json' });
     const where = await writeToSaveDir(name, blob, sub2);

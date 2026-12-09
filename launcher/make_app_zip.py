@@ -29,7 +29,7 @@ REPLACE = {
     ],
 }
 VENDOR_FILES = ['xlsx.full.min.js', 'jspdf.umd.min.js', 'html2canvas.min.js', 'PretendardVariable.woff2', 'LICENSE-pretendard.txt']
-EXTERNAL = re.compile(r'https?://(?!www\.w3\.org/)[^\s"\'<>)]+')
+EXTERNAL = re.compile(r'https?://(?!www\.w3\.org/|127\.0\.0\.1|localhost)[^\s"\'<>)]+')  # 이 컴퓨터 안 주소(저장 창구)는 허용
 
 
 def app_files():
