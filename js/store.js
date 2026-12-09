@@ -985,6 +985,7 @@
     rotateClasses({ restore = false, rnd = Math.random } = {}) {
       remember('pl', restore ? '학급 교체 되돌리기' : '학급 섞기');
       let changed = 0;
+      const short = []; // 좌석이 모자라는 채로 섞은 교시
       const cap = (i) => Number(state.rooms[i].cap) || Infinity;
       for (const slot of S.rotationSlots()) {
         const list = S.rotationCells(slot), cells = S.cells(slot.key);
@@ -996,13 +997,18 @@
           const want = new Map(list.map((x) => [x, homeIdx(x.ban)]));
           if (list.every((x) => pos.includes(want.get(x))) && new Set(want.values()).size === list.length) plan = want;
         } else {
-          for (let t = 0; t < 400 && !plan; t++) {
+          // 규칙: 어느 반도 자기 반 교실에 걸리지 않음(반드시). 그 안에서 좌석이 모자라지 않는 배정을 찾고,
+          // 그런 배정이 없으면 모자라는 좌석이 가장 적은 배정을 고른다 (반이 2개뿐이면 맞바꿈)
+          let bestOver = Infinity;
+          for (let t = 0; t < 3000 && bestOver > 0; t++) {
             const to = pos.slice();
             for (let k = to.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [to[k], to[j]] = [to[j], to[k]]; }
             const p = new Map(list.map((x, k) => [x, to[k]]));
-            // 자기 반 교실은 피하고, 좌석이 모자라지 않게 (반이 2개뿐이면 맞바꿈)
-            if (list.every((x) => state.rooms[p.get(x)].ban !== x.ban && cap(p.get(x)) >= x.n)) plan = p;
+            if (!list.every((x) => state.rooms[p.get(x)].ban !== x.ban)) continue;
+            const over = list.reduce((s2, x) => s2 + Math.max(0, x.n - cap(p.get(x))), 0);
+            if (over < bestOver) { bestOver = over; plan = p; }
           }
+          if (plan && bestOver > 0) short.push(slot.title + ' ' + bestOver + '명');
         }
         if (!plan) continue;
         const next = cells.slice();
@@ -1023,6 +1029,7 @@
         }
       }
       commit();
+      S.lastRotateShort = short;
       return changed;
     },
 

@@ -868,8 +868,13 @@
       async 'o-rot-shuffle'() {
         if (!S.rotationSlots().length) return U.toast('반 전체가 한 교실에서 시험 보는 교시가 없습니다.', 'error');
         if (!(await U.confirm('반 전체가 시험 보는 교시마다 반을 다른 교실로 무작위 배정할까요?\n\n좌석배치도·고사실 응시현황·학생별 시간표 등 모든 출력물이 새 배치로 바뀝니다. (되돌리기: [자기 반 교실로] 또는 Ctrl+Z)', '학급 섞기', '섞기'))) return;
-        const n = S.rotateClasses();
-        U.toast(n ? `${n}개 교시의 학급을 섞었습니다. 마음에 들 때까지 다시 눌러도 됩니다.` : '섞을 수 있는 교시가 없습니다. (좌석이 모자라거나 잠긴 칸)', n ? 'ok' : 'error');
+        const n = S.rotateClasses(), short = S.lastRotateShort || [];
+        U.toast(n ? `${n}개 교시의 학급을 섞었습니다. 어느 반도 자기 반 교실에 걸리지 않습니다. 마음에 들 때까지 다시 눌러도 됩니다.` : '섞을 수 있는 교시가 없습니다. (반이 하나뿐이거나 잠긴 칸)', n ? 'ok' : 'error');
+        if (short.length) U.alert(`자기 반 교실은 모두 피했지만, 좌석이 모자라는 교실이 있습니다.
+
+${short.join(String.fromCharCode(10))}
+
+7. 고사장·학생 배치에서 [인원 맞추기]를 누르거나, 2. 기초정보에서 교실 수용인원을 늘려 주세요.`);
       },
       'o-rot-restore'() { const n = S.rotateClasses({ restore: true }); U.toast(n ? `${n}개 교시를 자기 반 교실로 되돌렸습니다.` : '이미 모두 자기 반 교실입니다.', 'ok'); },
       'o-more'() { ui.pvMax = (ui.pvMax || PV_STEP) + PV_STEP; rerender(); },
