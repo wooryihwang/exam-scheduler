@@ -1071,3 +1071,8 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .preview .opspage .op-ed:hover { box-shadow: 0 0 0 1.5px #f59e0b inset; background: rgba(254, 243, 199, .55); }
 .preview .opspage .op-ed:focus { box-shadow: 0 0 0 2px #2563eb inset; background: #fff; }
 .preview .opspage .op-ed:empty::before { content: '＋'; color: #cbd5e1; }
+
+/* 10-9 학급 교체 편성표: [이 학년 섞기] 뒤 칸이 하나씩 뒤집히며 바뀜 */
+.rotpage .rt-tbl td.rt-flip { backface-visibility: hidden; transform-origin: 50% 50%; }
+.rotpage .rt-tbl td.rt-flash { box-shadow: inset 0 0 0 2px rgba(15, 76, 129, .55); }
+.rot-days { margin-right: 6px; padding: 3px; } .rot-days .tseg { padding: 5px 10px; font-size: 12.5px; } .rot-days .tseg.on { background: var(--navy, #0f4c81); }

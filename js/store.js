@@ -985,12 +985,14 @@
      * 학급 섞기: 교시마다 반 전체 시험 칸끼리 반을 자기 교실이 아닌 다른 교실로 무작위 배정 (좌석 수 안에서).
      * restore 면 반을 자기 반 교실로 되돌림. 배치를 확정해 두었으면 응시현황(좌석)도 새로 만든다 → 바꾼 교시 수
      */
-    rotateClasses({ restore = false, rnd = Math.random } = {}) {
+    /** day 를 주면 그날 교시만 섞거나 되돌린다 */
+    rotateClasses({ restore = false, rnd = Math.random, day = null } = {}) {
       remember('pl', restore ? '학급 교체 되돌리기' : '학급 섞기');
       let changed = 0;
       const short = []; // 좌석이 모자라는 채로 섞은 교시
       const cap = (i) => Number(state.rooms[i].cap) || Infinity;
       for (const slot of S.rotationSlots()) {
+        if (day != null && slot.day !== day) continue;
         const list = S.rotationCells(slot), cells = S.cells(slot.key);
         const pos = list.map((x) => x.i), val = new Map(list.map((x) => [x.i, cells[x.i]]));
         const homeIdx = (ban) => state.rooms.findIndex((r) => r.ban === ban);

@@ -437,4 +437,27 @@ const cellLockRosterTest = () => t('잠근 대기실: 옆 대기실을 바꾸고
   assert.ok(!S.state.cellLockLists[`${slot.key}|${a}`], '잠금을 풀면 명단 기록도 지움');
 });
 
-Promise.all(pending).then(() => { resetTest(); industryTest(); cellLockTest(); cellLockRosterTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); rotateTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });
+const rotateDayTest = () => t('학급 섞기 하루만: 고른 날 교시만 바뀌고 다른 날은 그대로', () => {
+  S.newProject('하루섞기'); S.importRows(C.parseNeis(window.Sample.sampleAoa(2)).rows, 'd.xlsx');
+  S.confirmRoster(); S.setAllEval(true); S.confirmSubjects();
+  S.state.dates[0] = S.state.dates[0] || '2026-10-12';
+  S.ttAuto(false); S.confirmTimetable();
+  S.autoPlaceAll(false);
+  const days = [...new Set(S.rotationSlots().map((x) => x.day))];
+  assert.ok(days.length >= 2, "체험 자료는 반 전체 시험이 여러 날"); if (days.length < 2) return; // 반 전체 시험이 하루뿐인 자료면 건너뜀
+  const day = days[1];
+  const snap = () => Object.fromEntries(S.rotationSlots().map((x) => [x.key, S.cells(x.key).join('|')]));
+  const before = snap();
+  let rnd = 1; const r = () => { rnd = (rnd * 16807) % 2147483647; return rnd / 2147483647; };
+  const n = S.rotateClasses({ day, rnd: r });
+  const after = snap();
+  assert.ok(n > 0, '고른 날은 섞임');
+  for (const sl of S.rotationSlots()) {
+    if (sl.day === day) assert.notStrictEqual(after[sl.key], before[sl.key], sl.title + ' 바뀜');
+    else assert.strictEqual(after[sl.key], before[sl.key], sl.title + ' 그대로');
+  }
+  S.rotateClasses({ restore: true, day });
+  assert.deepStrictEqual(snap(), before, '그날만 자기 반 교실로 되돌림');
+});
+
+Promise.all(pending).then(() => { rotateDayTest(); resetTest(); industryTest(); cellLockTest(); cellLockRosterTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); rotateTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });

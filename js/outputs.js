@@ -138,7 +138,7 @@
     const head = (cols) => `<tr><th class="rt-date">날짜</th><th class="rt-per">교시</th><th class="rt-time">시간</th><th class="rt-subj">과목</th>${cols}</tr>`;
     const rowsOf = (cellFn) => [...byDay].map(([d, list]) => list.map((sl, k) => {
       const subj = sl.subjects.map(C.onlySubject).join(', ');
-      return `<tr>${k === 0 ? `<td class="rt-date ${dayCls(d)}" rowspan="${list.length}">${h(U.fmtDateShort(slotDate(sl)) || d + '일차')}</td>` : ''}<td class="rt-per">${sl.period}교시</td><td class="rt-time">${h(slotTime(sl).replace(/\s/g, ''))}</td><td class="rt-subj">${h(subj)}</td>${cellFn(sl)}</tr>`;
+      return `<tr data-day="${d}">${k === 0 ? `<td class="rt-date ${dayCls(d)}" rowspan="${list.length}">${h(U.fmtDateShort(slotDate(sl)) || d + '일차')}</td>` : ''}<td class="rt-per">${sl.period}교시</td><td class="rt-time">${h(slotTime(sl).replace(/\s/g, ''))}</td><td class="rt-subj">${h(subj)}</td>${cellFn(sl)}</tr>`;
     }).join('')).join('');
     // ① 반별 응시 교실: 그 반이 시험 보는 교실
     const t1 = rowsOf((sl) => crs.map((cr) => {
@@ -167,6 +167,58 @@
       <table class="rt-tbl">${colg}<thead>${head(crs.map((r) => `<th>${h(roomLbl(r))}</th>`).join(''))}</thead><tbody>${t2}</tbody></table>
       ${S.school() ? `<div class="rt-school">${h(S.school())}</div>` : ''}
     </div>`;
+  }
+
+  /** 섞을 날 (null = 모든 날). 시간표가 바뀌어 그날이 없어지면 모든 날로 */
+  function rotDay() {
+    const days = [...new Set(S.rotationSlots().map((x) => x.day))];
+    return ui.rotDay != null && days.includes(ui.rotDay) ? ui.rotDay : null;
+  }
+  function rotDayLabel(d) {
+    const sl = S.rotationSlots().find((x) => x.day === d);
+    return (sl && U.fmtDateShort(slotDate(sl))) || `${d}일차`;
+  }
+  /** 학급 교체 편성표의 칸들: 표마다 [{el, html, style}] (위에서 아래, 왼쪽에서 오른쪽 순) */
+  function rotCells() {
+    if (typeof document === 'undefined') return [];
+    return [...document.querySelectorAll('.preview .rotpage .rt-tbl')].map((t) => [...t.querySelectorAll('tbody td.rt-cell, tbody td.rt-wait')].map((el) => ({ el, html: el.innerHTML, style: el.getAttribute('style') || '', cls: el.className })));
+  }
+  /**
+   * [이 학년 섞기] 뒤: 칸마다 예전 값을 잠깐 보여 준 뒤 첫날 첫 칸부터 차례로 빙글 돌며 새 값으로 바뀐다.
+   * 한 쪽 전체가 약 3초. (학교 PC는 윈도우 애니메이션 효과를 꺼 둔 경우가 많아, 그 설정과 상관없이 보여 줌)
+   */
+  function flipRotCells(before, day = null) {
+    const after = rotCells();
+    if (!after.length || after.length !== before.length || !Element.prototype.animate) return Promise.resolve();
+    const TOTAL = 3000, FLIP = 420;
+    const jobs = [];
+    after.forEach((cells, t) => {
+      const old = before[t];
+      if (!old || old.length !== cells.length) return;
+      // 한 쪽 전체(모든 날)가 3초 걸리는 빠르기로, 섞은 날의 칸만 차례로
+      const step = cells.length > 1 ? (TOTAL - FLIP) / (cells.length - 1) : 0;
+      let order = 0;
+      cells.forEach((c, k) => {
+        if (day != null && Number(c.el.parentElement && c.el.parentElement.dataset.day) !== day) return;
+        const neu = { html: c.html, style: c.style, cls: c.cls };
+        const o = old[k];
+        // 예전 값으로 되돌려 두었다가 차례가 되면 뒤집으며 새 값으로
+        c.el.innerHTML = o.html; c.el.className = o.cls + ' rt-flip'; if (o.style) c.el.setAttribute('style', o.style); else c.el.removeAttribute('style');
+        const delay = Math.round(order++ * step);
+        jobs.push(new Promise((done) => {
+          const a = c.el.animate([{ transform: 'perspective(400px) rotateX(0deg)' }, { transform: 'perspective(400px) rotateX(90deg)' }], { duration: FLIP / 2, delay, easing: 'ease-in', fill: 'forwards' });
+          a.onfinish = () => {
+            if (!c.el.isConnected) return done();
+            c.el.innerHTML = neu.html; c.el.className = neu.cls + ' rt-flip rt-flash'; if (neu.style) c.el.setAttribute('style', neu.style); else c.el.removeAttribute('style');
+            const b = c.el.animate([{ transform: 'perspective(400px) rotateX(-90deg)' }, { transform: 'perspective(400px) rotateX(0deg)' }], { duration: FLIP / 2, easing: 'ease-out' });
+            b.onfinish = () => { a.cancel(); c.el.className = neu.cls; done(); };
+            b.oncancel = () => { c.el.className = neu.cls; done(); };
+          };
+          a.oncancel = () => done();
+        }));
+      });
+    });
+    return Promise.all(jobs);
   }
 
   // ---------------------------------------------------------------- 10-11 시간 운영표 (학교 게시물 모양)
@@ -590,9 +642,12 @@
         break;
       }
       case 'rot': {
-        const n = S.rotationSlots().length;
-        ctrl = `<button class="btn primary sm" data-act="o-rot-shuffle" title="이 학년 안에서 반 전체가 시험 보는 교시마다 반을 자기 교실이 아닌 다른 교실로 무작위 배정합니다">🔀 이 학년 섞기 (1~${st().rooms.filter((r) => C.isClassRoom(r)).length}반)</button>
-          <button class="btn outline sm" data-act="o-rot-restore" title="반을 모두 자기 반 교실로 되돌립니다">↺ 자기 반 교실로</button>
+        const n = S.rotationSlots().length, rd = rotDay();
+        const days = [...new Set(S.rotationSlots().map((x) => x.day))];
+        const daySeg = days.length > 1 ? `<span class="seg-wrap rot-days" title="섞을 날을 고릅니다. 하루를 고르면 그날 교시만 섞고, 다른 날은 그대로 둡니다.">${[[null, '모든 날'], ...days.map((d) => [d, rotDayLabel(d)])].map(([d, t]) => `<button class="tseg ${rd === d ? 'on' : ''}" data-act="o-rot-day" data-day="${d == null ? '' : d}">${h(t)}</button>`).join('')}</span>` : '';
+        const what = rd != null ? rotDayLabel(rd) : '이 학년';
+        ctrl = daySeg + `<button class="btn primary sm" data-act="o-rot-shuffle" title="${rd != null ? h(rotDayLabel(rd)) + ' 교시만' : '이 학년 안에서 반 전체가 시험 보는 교시마다'} 반을 자기 교실이 아닌 다른 교실로 무작위 배정합니다">🔀 ${h(what)} 섞기 (1~${st().rooms.filter((r) => C.isClassRoom(r)).length}반)</button>
+          <button class="btn outline sm" data-act="o-rot-restore" title="${rd != null ? h(rotDayLabel(rd)) + ' 교시의 ' : ''}반을 모두 자기 반 교실로 되돌립니다">↺ ${rd != null ? h(rotDayLabel(rd)) + ' ' : ''}자기 반 교실로</button>
           <span class="muted sm">${n ? `반 전체가 시험 보는 교시 ${n}개 · 섞으면 좌석배치도·응시현황 등 모든 출력물이 새 배치로 바뀝니다` : '반 전체가 한 교실에서 시험 보는 교시가 없습니다'}</span>`;
         preview = pageRotation();
         scopes = [['every', '학급 교체 편성표']];
@@ -867,16 +922,20 @@
       'o-ops-reset'() { S.setOut('ops', {}); U.toast('시간 운영표를 기본값으로 되돌렸습니다.', 'ok'); },
       async 'o-rot-shuffle'() {
         if (!S.rotationSlots().length) return U.toast('반 전체가 한 교실에서 시험 보는 교시가 없습니다.', 'error');
-        if (!(await U.confirm('반 전체가 시험 보는 교시마다 반을 다른 교실로 무작위 배정할까요?\n\n좌석배치도·고사실 응시현황·학생별 시간표 등 모든 출력물이 새 배치로 바뀝니다. (되돌리기: [자기 반 교실로] 또는 Ctrl+Z)', '학급 섞기', '섞기'))) return;
-        const n = S.rotateClasses(), short = S.lastRotateShort || [];
-        U.toast(n ? `${n}개 교시의 학급을 섞었습니다. 어느 반도 자기 반 교실에 걸리지 않습니다. 마음에 들 때까지 다시 눌러도 됩니다.` : '섞을 수 있는 교시가 없습니다. (반이 하나뿐이거나 잠긴 칸)', n ? 'ok' : 'error');
+        if (!(await U.confirm((rotDay() != null ? rotDayLabel(rotDay()) + ' 교시만 섞습니다. 다른 날은 그대로 둡니다.\n\n' : '') + '반 전체가 시험 보는 교시마다 반을 다른 교실로 무작위 배정할까요?\n\n좌석배치도·고사실 응시현황·학생별 시간표 등 모든 출력물이 새 배치로 바뀝니다. (되돌리기: [자기 반 교실로] 또는 Ctrl+Z)', '학급 섞기', '섞기'))) return;
+        const day = rotDay();
+        const before = rotCells();
+        const n = S.rotateClasses({ day }), short = S.lastRotateShort || [];
+        if (n) await flipRotCells(before, day);
+        U.toast(n ? `${day != null ? rotDayLabel(day) + ' ' : ''}${n}개 교시의 학급을 섞었습니다. 어느 반도 자기 반 교실에 걸리지 않습니다. 마음에 들 때까지 다시 눌러도 됩니다.` : '섞을 수 있는 교시가 없습니다. (반이 하나뿐이거나 잠긴 칸)', n ? 'ok' : 'error');
         if (short.length) U.alert(`자기 반 교실은 모두 피했지만, 좌석이 모자라는 교실이 있습니다.
 
 ${short.join(String.fromCharCode(10))}
 
 7. 고사장·학생 배치에서 [인원 맞추기]를 누르거나, 2. 기초정보에서 교실 수용인원을 늘려 주세요.`);
       },
-      'o-rot-restore'() { const n = S.rotateClasses({ restore: true }); U.toast(n ? `${n}개 교시를 자기 반 교실로 되돌렸습니다.` : '이미 모두 자기 반 교실입니다.', 'ok'); },
+      'o-rot-restore'() { const day = rotDay(); const n = S.rotateClasses({ restore: true, day }); U.toast(n ? `${day != null ? rotDayLabel(day) + ' ' : ''}${n}개 교시를 자기 반 교실로 되돌렸습니다.` : `${day != null ? rotDayLabel(day) + '은(는) ' : ''}이미 모두 자기 반 교실입니다.`, 'ok'); },
+      'o-rot-day'(el) { ui.rotDay = el.dataset.day === '' ? null : +el.dataset.day; rerender(); },
       'o-more'() { ui.pvMax = (ui.pvMax || PV_STEP) + PV_STEP; rerender(); },
       'out-print'() { if (!scopeReady()) return; doPrint(ui.scope); },
       'out-excel'() { if (!scopeReady()) return; exportExcel(ui.scope, ui.scopeLabel); },
