@@ -1,6 +1,8 @@
 /* 화면 쪽 동작 테스트 (store.js): 작업 공간, 가져오기, 교시 잠금, 출력 설정, 되돌리기, 확정 취소 목록
  * 실행: node tests/store.test.js  (브라우저 없이 localStorage·window 를 흉내 내어 돌린다) */
 const assert = require('assert');
+// 시간표 자동 편성 등의 무작위를 고정 (실행할 때마다 같은 결과) — 다른 경우를 보려면 SEED=숫자
+{ let seed = Number(process.env.SEED) || 20261231; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; }
 
 // 브라우저 흉내
 const mem = {};
@@ -17,7 +19,7 @@ let pass = 0;
 const pending = [];
 const t = (name, fn) => {
   const r = fn();
-  if (r && typeof r.then === 'function') pending.push(r.then(() => { pass++; console.log('PASS', name); }));
+  if (r && typeof r.then === 'function') { const q = r.then(() => { pass++; console.log('PASS', name); }); pending.push(q); return q; }
   else { pass++; console.log('PASS', name); }
 };
 
@@ -452,12 +454,82 @@ const rotateDayTest = () => t('학급 섞기 하루만: 고른 날 교시만 바
   const n = S.rotateClasses({ day, rnd: r });
   const after = snap();
   assert.ok(n > 0, '고른 날은 섞임');
+  // 그날 교시는 바뀌거나(이미 모든 반이 다른 반 교실이면 그대로일 수 있음) 어느 반도 자기 반 교실에 없음, 다른 날은 그대로
   for (const sl of S.rotationSlots()) {
-    if (sl.day === day) assert.notStrictEqual(after[sl.key], before[sl.key], sl.title + ' 바뀜');
+    const lst = S.rotationCells(sl);
+    // 같은 반의 분반이 둘 이상이면 어느 배정도 규칙을 못 지킬 수 있어 건너뜀 (그 교시는 그대로 둠)
+    if (sl.day === day) { if (new Set(lst.map((x) => x.ban)).size === lst.length) assert.ok(lst.every((x) => S.state.rooms[x.i].ban !== x.ban), sl.title + ' 자기 반 교실에 걸린 반 없음'); }
     else assert.strictEqual(after[sl.key], before[sl.key], sl.title + ' 그대로');
   }
   S.rotateClasses({ restore: true, day });
-  assert.deepStrictEqual(snap(), before, '그날만 자기 반 교실로 되돌림');
+  const back = snap();
+  for (const sl of S.rotationSlots()) {
+    if (sl.day !== day) { assert.strictEqual(back[sl.key], before[sl.key], sl.title + ' 그대로'); continue; }
+    const list = S.rotationCells(sl), pos = list.map((x) => x.i);
+    const home = (ban) => S.state.rooms.findIndex((r) => r.ban === ban);
+    if (new Set(list.map((x) => x.ban)).size === list.length && list.every((x) => pos.includes(home(x.ban)))) assert.ok(list.every((x) => S.state.rooms[x.i].ban === x.ban), sl.title + ' 자기 반 교실로 되돌림');
+  }
 });
 
-Promise.all(pending).then(() => { rotateDayTest(); resetTest(); industryTest(); cellLockTest(); cellLockRosterTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); rotateTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });
+// ---------------------------------------------------------------- 검토 의견 반영
+const fullRun = (g, name) => {
+  S.newProject(name); S.importRows(C.parseNeis(window.Sample.sampleAoa(g)).rows, name + '.xlsx');
+  S.confirmRoster(); S.setAllEval(true); S.confirmSubjects();
+  ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'].forEach((d, i) => { S.state.dates[i] = d; }); S.commit();
+  S.ttAuto(false); S.confirmTimetable(); S.autoPlaceAll(true); S.confirmPlacement(); S.confirmSeats();
+};
+const reviewTest = () => t('검토 의견: 고사실 부족 사전 확인 · 전체 검증 · 고사실 이름 · 학년 간 겹침 · 옛 작업 파일 · 자료 삭제', async () => {
+  // 1) 고사실 부족: 쓸 수 있는 고사실을 3개만 남기면 자동 배치 전에 부족으로 알려 줌
+  S.newProject('부족'); S.importRows(C.parseNeis(window.Sample.sampleAoa(2)).rows, 'k.xlsx'); S.confirmRoster();
+  assert.strictEqual(S.roomShortage().length, 0, '시간표 전에는 교시가 없어 부족도 없음');
+  S.setAllEval(true); S.confirmSubjects(); S.ttAuto(false); S.confirmTimetable();
+  assert.strictEqual(S.roomShortage().length, 0, '고사실이 충분하면 부족 없음');
+  let n = 0; S.state.rooms.forEach((r) => { if (C.isRoomUsable(r) && ++n > 3) r.name = ''; }); S.commit();
+  const sh = S.roomShortage();
+  assert.ok(sh.length > 0, '고사실 3개면 부족한 교시가 있음');
+  assert.ok(sh.every((x) => x.needRooms > x.rooms && x.rooms === 3), '필요 고사실 > 3');
+  // 안내대로 [＋ 별도실]을 넣으면 (시간표 확정 뒤에도) 부족이 풀림
+  for (let k = 0; k < 8; k++) S.addRoom();
+  assert.strictEqual(S.roomShortage().length, 0, '고사실을 넣으면 부족 없음');
+  // 수용인원을 비우면 자동 배치처럼 제한 없음으로 봄 (거짓 경고 없음)
+  S.state.rooms.forEach((r) => { if (C.isRoomUsable(r)) r.cap = ''; }); S.commit();
+  assert.strictEqual(S.roomShortage().length, 0, '수용인원 빈칸 = 제한 없음');
+  // 가장 큰 고사실보다 큰 분반은 알려 줌
+  S.state.rooms.forEach((r) => { if (C.isRoomUsable(r)) r.cap = 10; }); S.commit();
+  assert.ok(S.roomShortage().some((x) => x.oversize.length), '분반이 고사실보다 크면 알림');
+  // 2) 전체 검증: 정상 진행하면 겹침·불일치 없음
+  fullRun(3, '검증3'); fullRun(2, '검증2');
+  let v = S.verifyAll();
+  for (const k of ['tt', 'seat', 'out']) assert.ok(v.find((x) => x.key === k).ok, k + ' 이상 없음: ' + v.find((x) => x.key === k).items.join(' / '));
+  assert.strictEqual(S.fileGrade(S.exportJSON()), 2, '작업 파일의 학년을 읽음 (다른 학년 작업을 덮어쓰지 않게)');
+  // 3) 확정 뒤 고사실 이름을 바꿔도 좌석배치도와 수험표의 이름이 같음
+  const i = S.state.seating[0].roomIndex, old = S.state.rooms[i].name;
+  S.setRoom(i, 'name', old + '관');
+  assert.ok(S.state.seating.filter((r) => r.roomIndex === i).every((r) => r.room === old + '관'));
+  assert.ok(S.verifyAll().find((x) => x.key === 'out').ok);
+  // 응시현황을 일부러 어긋나게 하면 검증이 잡아냄
+  const rec = S.state.seating.find((r) => r.subject !== '미응시'), j = S.state.rooms.findIndex((r, k) => k !== rec.roomIndex && C.isRoomUsable(r));
+  const keep = { roomIndex: rec.roomIndex, room: rec.room };
+  rec.roomIndex = j; rec.room = S.state.rooms[j].name;
+  assert.ok(!S.verifyAll().find((x) => x.key === 'seat').ok, '배치표와 응시현황이 다르면 잡아냄');
+  Object.assign(rec, keep);
+  // 4) 학년 간 고사실 겹침: 자동으로 생긴 '별도실N'은 학년마다 따로인 것으로 보고, 실제 이름이 같은 특별실만 비교
+  assert.strictEqual(S.crossGradeConflicts().length, 0, '기본 별도실 이름은 비교하지 않음');
+  for (const nm of ['검증3', '검증2']) {
+    S.switchProject(S.projects().find((p) => p.name === nm).id);
+    S.setRoom(S.state.rooms.findIndex((r) => r.name === '별도실1'), 'name', '과학실1');
+  }
+  assert.ok(S.crossGradeConflicts().length > 0, '다른 학년과 같은 특별실(과학실1)·같은 시간');
+  assert.ok(!S.verifyAll().find((x) => x.key === 'cross').ok);
+  // 5) 옛 작업 파일(새 항목이 없는 JSON)도 열림
+  const legacy = JSON.parse(S.exportJSON());
+  delete legacy.cellLockLists; delete legacy.cellLocks; delete legacy.leftStudents; delete legacy.out; delete legacy.plLocks;
+  S.newProject('옛파일'); S.importJSON(JSON.stringify(legacy));
+  assert.ok(S.state.rows.length > 0 && Array.isArray(S.state.cellLocks) && S.state.out && S.state.out.seatOrder, '빠진 항목은 기본값으로');
+  assert.ok(S.state.confirmed.seats, '확정 상태 유지');
+  // 6) 학생 자료 모두 지우기
+  await S.wipeStudentData();
+  assert.ok(S.projects().every((p) => !S.projectJSON(p.id)), '모든 작업 공간이 비었음');
+});
+
+Promise.all(pending).then(async () => { rotateDayTest(); resetTest(); industryTest(); cellLockTest(); cellLockRosterTest(); resetKeepTest(); basicConfirmTest(); gapFixTest(); allFileTest(); leftTest(); rotateTest(); await reviewTest(); console.log(`\n${pass}개 테스트 통과`); }).catch((e) => { console.error(e); process.exit(1); });

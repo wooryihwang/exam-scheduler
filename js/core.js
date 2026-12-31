@@ -620,6 +620,49 @@
     for (const s of slot.subjects) { if (homeSubj.has(s)) continue; for (const sb of sbMap.values()) if (sb.subject === s && !used.has(sb.key)) out.push(sb); }
     return out;
   }
+  /**
+   * 고사실 부족 미리 확인 (자동 배치 전): 교시마다 시험 분반 수 + 자습 학생을 받을 교실 수를 지금 쓸 수 있는 고사실과 비교
+   * 한 고사실에는 분반 하나만 들어가므로, 분반이 고사실보다 많으면 배치할 수 없다
+   * → [{ slot, sections, exam, wait, needRooms, rooms, needSeats, seats }]
+   */
+  function roomShortage(slots, ctx) {
+    const out = [];
+    for (const slot of slots) {
+      if (ctx.skip && ctx.skip.has(slot.key)) continue; // 잠긴 교시는 자동 배치가 건드리지 않음
+      const locked = (ctx.locked && ctx.locked[slot.key]) || null; // Map 고사실 index → 잠긴 칸 값
+      const info = slotInfo(slot, ctx.students, ctx.subjectClasses);
+      // 잠긴 칸은 그대로 두고, 그 칸이 맡은 분반·자습 인원은 뺀다
+      const fixedCells = ctx.rooms.map((_, i) => (locked && locked.has(i) ? locked.get(i) || '' : ''));
+      let wait = info.wait;
+      fixedCells.forEach((v) => { const c = parseCell(v); if (c.type === 'wait') wait -= c.count; });
+      wait = Math.max(0, wait);
+      const free = ctx.rooms.map((r, i) => ({ r, i })).filter((x) => isRoomUsable(x.r) && !(locked && locked.has(x.i)));
+      const capOf = (r) => Number(r.cap) || Infinity; // 수용인원을 비우면 자동 배치처럼 제한 없음
+      const secs = slot.subjects.length ? unplacedBans(slot, fixedCells, ctx.sbMap).map((x) => ({ key: x.key, n: Number(x.stuCount) || 0 })) : [];
+      // 큰 분반부터, 들어가는 가장 작은 교실에 (남는 큰 교실은 자습실로)
+      const pool = free.map((x) => capOf(x.r)).sort((p, q) => p - q);
+      // 가장 큰 고사실보다 큰 분반은 어디에도 통째로 들어가지 않음 (조금 넘치는 것은 자동 배치가 같은 과목 교실로 나눔)
+      const maxCap = pool.length ? pool[pool.length - 1] : 0;
+      const oversize = secs.filter((x) => x.n > maxCap);
+      for (const sec of secs.slice().sort((p, q) => q.n - p.n)) {
+        let k = pool.findIndex((c) => c >= sec.n);
+        if (k < 0) k = pool.length - 1;
+        if (k >= 0) pool.splice(k, 1);
+      }
+      const roomsShort = Math.max(0, secs.length - free.length);
+      // 남은 교실(큰 것부터)에 자습 학생
+      let left = wait, waitRooms = 0;
+      for (const c of pool.slice().sort((p, q) => q - p)) { if (left <= 0) break; left -= c; waitRooms++; }
+      const waitShort = left > 0 ? left : 0;
+      const needRooms = secs.length + (wait > 0 ? waitRooms + (waitShort ? Math.ceil(waitShort / 30) : 0) : 0);
+      if (roomsShort || waitShort || oversize.length) {
+        const seats = free.reduce((t, x) => t + capOf(x.r), 0);
+        out.push({ slot, sections: secs.length, exam: info.exam, wait, needRooms, rooms: free.length, roomsShort, waitShort, needSeats: info.exam + wait, seats: Number.isFinite(seats) ? seats : 0, oversize: oversize.map((x) => `${x.key} ${x.n}명`) });
+      }
+    }
+    return out;
+  }
+
   /** 학반별 배치 중인 과목에서 아직 고사실이 없는 반: [{subject, ban, count}] */
   function unplacedHomes(slot, cells, info) {
     const parsed = cells.map(parseCell);
@@ -1435,6 +1478,11 @@
   }
 
   // ---------------------------------------------------------------- 7. 출력물용 계산
+  /** '08:50 ~ 09:40' → [530, 580] (분). 못 읽으면 null */
+  function timeRange(t) {
+    const m = String(t ?? '').replace(/\s/g, '').match(/^(\d{1,2}):(\d{2})~(\d{1,2}):(\d{2})$/);
+    return m ? [+m[1] * 60 + +m[2], +m[3] * 60 + +m[4]] : null;
+  }
   /** '09:00 ~ 9:50' → '50분' (GetForTime) */
   function minutesOf(t) {
     const m = String(t ?? '').replace(/\s/g, '').match(/^(\d{1,2}):(\d{2})~(\d{1,2}):(\d{2})$/);
@@ -1656,7 +1704,7 @@
     ttCell, remainingSubjects, duplicateSubjects, candidateSubjects, dayDistribution, cellStatus, validateTimetable, autoTimetable, orderDayPeriods, isCoreSubject,
     subjectBanMap, examSlots, studySlots, placeSlots, slotInfo, parseCell, waitCell, homeCell, homeSize, moreCell, VOID_CELL, slotPlacementStatus, cellCap, refitSections, slotRoster, studentIndex, unplacedHomes, balanceMoves, placementIssues, unplacedBans, classNoOfRoom,
     autoPlaceSlot, fitWaits, roomsApart, roomSegments, pruneHistory, examTitleFor, HISTORY_MAX_BYTES, canUseExtra, buildSeating,
-    assignSeatsInOrder, assignSeatsRandom, validateSeating, seatGrid, defaultSeatLayout,
+    assignSeatsInOrder, assignSeatsRandom, validateSeating, seatGrid, defaultSeatLayout, roomShortage, timeRange,
     isProgramWorkbook, readProgram, stateFromProgram, seatKey, toISODate,
     holidayReason, nextSchoolDays, hasHolidayTable,
   };

@@ -83,6 +83,7 @@
       title: `${label} 확정 취소`,
       body: `<p>확정을 취소하면 아래 내용이 <b>사라지거나 다시 해야</b> 합니다.</p>
         ${loss.length ? `<ul class="msg-list loss-list">${loss.map((x) => `<li>${h(x)}</li>`).join('')}</ul>` : '<p class="muted">사라지는 작업은 없습니다.</p>'}
+        ${redoSteps(step)}
         <p class="hint">※ 되돌릴 수 없습니다. 불안하면 <b>백업 저장 후 취소</b>를 누르세요 — 지금 상태가 파일로 내려받아진 뒤 취소됩니다.</p>`,
       buttons: [{ label: '그만두기', value: null }, ...(loss.length ? [{ label: '백업 저장 후 취소', value: 'backup' }] : []), { label: '확정 취소', value: 'ok', cls: 'danger-text ghost' }],
     });
@@ -92,6 +93,48 @@
       U.download(`고사배치_${S.currentProject().name}_${stamp}_취소전.json`, S.exportJSON());
     }
     return true;
+  }
+
+  /** 확정을 취소하고 고친 뒤 다시 할 순서 (검토 의견: 변경 후 다시 진행할 단계 안내) */
+  const REDO = {
+    roster: ['1. 학생편성현황 확인 후 확정', '2. 기초정보 확정 → 3. 과목현황 확인(2·3학년) → 4. 평가과목 확정', '6. 시간표작성 확정', '7. 고사장·학생 배치 확정', '9. 응시현황(좌석) 확정', '10. 출력 전 [✔ 전체 검증]'],
+    subjects: ['4. 평가과목 고친 뒤 확정', '6. 시간표작성에서 빠진 과목을 넣고 확정', '7. 고사장·학생 배치 [전체 자동 배치] → 확정', '9. 응시현황(좌석) 확정', '10. 출력 전 [✔ 전체 검증]'],
+    timetable: ['6. 시간표작성에서 과목·일정을 고친 뒤 확정 (겹치는 칸은 빨간색)', '7. 고사장·학생 배치 [전체 자동 배치] → 확정', '9. 응시현황(좌석) 확정', '10. 출력 전 [✔ 전체 검증] — 학생별 시험 겹침·고사실 일치 확인'],
+    placement: ['7. 고사장을 옮기거나 학생을 옮긴 뒤 확정', '9. 응시현황(좌석) 확정', '10. 출력 전 [✔ 전체 검증] — 좌석배치도와 수험표의 고사실 일치 확인'],
+    seats: ['9. 좌석번호를 고친 뒤 응시현황 확정', '10. 출력 전 [✔ 전체 검증]'],
+  };
+  const redoSteps = (step) => (REDO[step] ? `<div class="redo-box"><b>고친 뒤 다시 할 순서</b><ol>${REDO[step].map((x) => `<li>${h(x)}</li>`).join('')}</ol></div>` : '');
+
+  /** 자동 배치 전: 고사실이 모자라는 교시가 있으면 알리고 고칠 방법을 안내 (true = 그대로 배치) */
+  async function shortageOk(slots) {
+    const sh = S.roomShortage(slots);
+    if (!sh.length) return true;
+    const v = await U.modal({
+      title: '고사실이 모자랍니다', wide: true,
+      body: `<p>아래 교시는 지금 고사실로는 모든 학생을 배치할 수 없습니다. 한 고사실에는 분반 하나만 들어갑니다. (잠근 칸은 그대로 두고 계산)</p>
+        <div class="table-wrap mid"><table class="tbl compact"><thead><tr><th>교시</th><th class="right">시험 분반</th><th class="right">자습 학생</th><th class="right">쓸 수 있는 고사실</th><th>모자라는 것</th></tr></thead>
+        <tbody>${sh.map((x) => `<tr class="warn-row"><td>${h(x.slot.title)}</td><td class="right">${x.sections}개</td><td class="right">${x.wait}명</td><td class="right">${x.rooms}개</td><td class="bad-text">${[x.roomsShort ? `고사실 ${x.roomsShort}개 (분반이 더 많음)` : '', x.waitShort ? `자습 자리 ${x.waitShort}명` : '', x.oversize.length ? `가장 큰 고사실보다 큰 분반: ${h(x.oversize.join(', '))}` : ''].filter(Boolean).join(' · ')}</td></tr>`).join('')}</tbody></table></div>
+        <ul class="hint-list">
+          <li><b>고사실 추가</b>: 2. 기초정보 → 4. 고사실 정보의 <b>[＋ 별도실]</b>로 특별실(음악실·과학실·도서실 등)을 넣고 이름·수용인원을 고치세요. (학생 배치를 확정하기 전까지 추가할 수 있습니다)</li>
+          <li><b>수용인원</b>: 분반이 고사실보다 크면 그 고사실의 수용인원을 늘리거나 더 큰 교실을 넣으세요.</li>
+          <li><b>시간표 조정</b>: 분반이 많은 과목을 다른 교시로 옮기면 한 교시에 필요한 고사실이 줄어듭니다. (6. 시간표작성 확정 취소 → 수정 → 다시 확정)</li>
+          <li>[그래도 배치]를 누르면 들어가는 만큼만 채우고, 못 들어간 인원은 교시 이름 옆 <b>문제</b>로 표시됩니다.</li></ul>`,
+      buttons: [{ label: '취소', value: null }, { label: '2. 기초정보에서 고사실 추가', value: 'basic', cls: 'primary' }, { label: '그래도 배치', value: 'go', cls: 'ghost' }],
+    });
+    if (v === 'basic' && Views.go) Views.go('basic');
+    return v === 'go';
+  }
+
+  /** 전체 검증 결과 창 (9·10단계) */
+  async function verifyDialog() {
+    const res = S.verifyAll();
+    const bad = res.filter((x) => !x.ok && !x.skip).length;
+    await U.modal({
+      title: bad ? `전체 검증: 확인할 것 ${bad}가지` : '전체 검증: 이상 없음', wide: true,
+      body: `<ul class="verify-list">${res.map((x) => `<li class="${x.skip ? 'skip' : x.ok ? 'ok' : 'bad'}"><b>${x.skip ? '–' : x.ok ? '✔' : '✖'} ${h(x.title)}</b>${x.skip ? `<div class="muted sm">${h(x.skip)}</div>` : x.ok ? '' : `<ul>${x.items.map((m) => `<li>${h(m)}</li>`).join('')}${x.more ? `<li class="muted">… 외 ${x.more}건</li>` : ''}</ul>`}</li>`).join('')}</ul>
+        <p class="hint">좌석배치도·고사실 응시현황·수험표(학생별 시간표)·봉투 라벨은 모두 <b>9. 응시현황</b> 한 자료로 만들어집니다. 고사실을 옮겼으면 7단계 확정 → 9단계 확정을 다시 해야 출력물에 반영됩니다.</p>`,
+      buttons: [{ label: '닫기', value: true, cls: 'primary' }],
+    });
   }
 
   // ================================================================ 1. 학생편성현황
@@ -443,7 +486,7 @@
           <div class="card">
             <div class="card-head">
               <h3>4. 고사실 정보</h3>
-              ${roomLock ? '' : '<span class="nowrap"><button class="btn ghost xs" data-act="room-resync" title="학생편성현황의 학반으로 다시 만들기 (고친 이름·수용인원은 유지)">⟳ 학반 다시 읽기</button><button class="btn ghost xs" data-act="room-add-class">＋ 학반</button><button class="btn ghost xs" data-act="room-add">＋ 별도실</button></span>'}
+              ${roomLock ? (nameLock ? '' : '<span class="nowrap"><button class="btn ghost xs" data-act="room-add" title="시간표 확정 뒤에도 학생 배치 확정 전에는 특별실을 맨 뒤에 추가할 수 있습니다">＋ 별도실</button></span>') : '<span class="nowrap"><button class="btn ghost xs" data-act="room-resync" title="학생편성현황의 학반으로 다시 만들기 (고친 이름·수용인원은 유지)">⟳ 학반 다시 읽기</button><button class="btn ghost xs" data-act="room-add-class">＋ 학반</button><button class="btn ghost xs" data-act="room-add">＋ 별도실</button></span>'}
             </div>
             ${nameLock ? '' : `<div class="room-tools">
               <label class="inline">교실 기준인원 <input type="number" min="1" max="99" class="input sm num" data-class-cap value="${h(s.classCap || '')}" placeholder="28">명</label>
@@ -480,7 +523,7 @@
       'basic-confirm'() {
         const miss = S.confirmBasic();
         if (miss.length) return U.alertList('기초정보를 확정할 수 없습니다', '다음 항목을 먼저 입력하세요.', miss);
-        U.toast('기초정보를 확정하였습니다. 3. 과목현황을 확인하세요.', 'ok');
+        U.toast(S.currentGrade() === 1 ? '기초정보를 확정하였습니다. 4. 평가과목을 확정하세요.' : '기초정보를 확정하였습니다. 3. 과목현황을 확인하세요.', 'ok');
       },
       async 'basic-unconfirm'() {
         if (!(await U.confirm('기초정보 확정을 취소할까요?\n\n고사 명칭·일자·시간·고사실을 다시 고칠 수 있습니다. 다른 단계의 작업은 그대로 남습니다.', '기초정보 확정 취소', '확정 취소'))) return;
@@ -647,7 +690,7 @@
       const ev = s.subjects.filter((x) => s.evalSubjects.includes(x.name));
       return stepHead(4, '평가 대상 과목 지정', '이번 고사에서 시험을 보는 과목을 선택합니다. 확정하면 동시에 시험 볼 수 있는 과목 조합을 자동으로 찾습니다.',
         confirmBtn(locked, '평가과목 확정 취소', `평가과목 확정 (${n}과목)`, locked ? 'eval-unconfirm' : 'eval-confirm')) +
-        banner(locked ? 'ok' : 'info', locked ? '평가과목을 확정하였습니다. 동시 시험 가능 과목을 확인하고 <b>5. 학생별 평가과목</b> 또는 <b>6. 고사시간표</b>로 이동하세요.' : '평가 대상 과목을 체크한 뒤 확정하세요. <span class="muted">(주의) 모든 반이 응시하는 과목이 하나 이상 포함되어야 합니다. 예) 한국사</span>') +
+        banner(locked ? 'ok' : 'info', locked ? '평가과목을 확정하였습니다. 동시 시험 가능 과목을 확인하고 ' + (S.currentGrade() === 1 ? '<b>6. 시간표작성</b>으로 이동하세요.' : '<b>5. 학생별 평가과목</b> 또는 <b>6. 시간표작성</b>으로 이동하세요.') : '평가 대상 과목을 체크한 뒤 확정하세요. <span class="muted">(주의) 모든 반이 응시하는 과목이 하나 이상 포함되어야 합니다. 예) 한국사</span>') +
         `<div class="grid-2 top">
           <div class="card eval-card">
             <div class="card-head"><h3>평가 대상 과목 선택 <span class="sel-badge">${n}/${s.subjects.length}개 선택됨</span>${locked ? ` <span class="muted sm">응시 ${ev.reduce((t, x) => t + x.stuCount, 0).toLocaleString()}건</span>` : ''}</h3></div>
@@ -1023,10 +1066,12 @@
     actions: {
       async 'pl-auto'(el) {
         const slot = S.slots().find((x) => x.key === el.dataset.k);
+        if (!(await shortageOk([slot]))) return;
         if (!(await askGapsOnce())) return;
         await autoPlaceOne(slot);
       },
       async 'pl-auto-all'() {
+        if (!(await shortageOk())) return;
         const rule = st().options.autoMode === 'rule';
         const any = S.slots().some((sl) => S.cells(sl.key).some(Boolean));
         const v = await U.modal({
@@ -1150,8 +1195,7 @@
         });
       },
       async 'pl-unconfirm'() {
-        const msg = st().confirmed.seats ? '응시현황이 확정 상태입니다.\n응시현황 확정을 취소하고, 배치를 확정 취소할까요?' : '배치 확정을 취소할까요?\n\n좌석번호 지정 내역도 삭제됩니다.';
-        if (await U.confirm(msg)) S.unconfirmPlacement();
+        if (await unconfirmDialog('placement', '학생 배치')) S.unconfirmPlacement();
       },
     },
     change: { 'pl-opt'(el) { S.setOption(el.dataset.f, el.value); } },
@@ -1451,7 +1495,7 @@
       // 1: 이름 검색 중이 아니면 200건씩 보여 준다 (검색은 줄 숨김 방식이라 검색 중에는 전부 그림)
       const limit = f.q ? 6000 : ui.seatShow;
       return stepHead(9, '응시현황 및 좌석번호 부여', '고사실별 응시 학생 명단입니다. 좌석번호를 학번순 또는 랜덤으로 지정한 뒤 확정합니다.',
-        `<button class="btn ghost" data-act="seat-export">엑셀 저장</button>` +
+        `<button class="btn outline" data-act="verify-all" title="학생별 시험 겹침, 배치표와 응시현황, 좌석배치도와 수험표의 고사실이 맞는지 한 번에 확인합니다">✔ 전체 검증</button><button class="btn ghost" data-act="seat-export">엑셀 저장</button>` +
         (locked ? '' : `<button class="btn outline" data-act="seat-order">좌석 학번순</button><button class="btn outline" data-act="seat-random">좌석 랜덤</button>`) +
         confirmBtn(locked, '응시현황 확정 취소', '응시현황 확정', locked ? 'seat-unconfirm' : 'seat-confirm')) +
         banner(type, msg) + industryCard(s) +
@@ -1468,6 +1512,7 @@
         </table>${shown.length > limit ? `<div class="more-row"><span class="muted">${shown.length}건 중 ${limit}건 표시</span> <button class="btn outline sm" data-act="seat-more">200건 더 보기</button> <button class="btn ghost sm" data-act="seat-all">전체 보기</button> <span class="muted sm">위에서 일차·교시·고사실을 고르면 바로 좁혀집니다</span></div>` : ''}</div>`;
     },
     actions: {
+      'verify-all'() { verifyDialog(); },
       async 'seat-order'() { if (await U.confirm('좌석번호를 학번순으로 지정할까요?')) { S.seatsInOrder(); U.toast('학번순으로 지정하였습니다.', 'ok'); } },
       async 'seat-random'() { if (await U.confirm('좌석번호를 랜덤으로 지정할까요?\n\n※ 대기실은 제외됩니다.')) { S.seatsRandom(); U.toast('랜덤으로 지정하였습니다.', 'ok'); } },
       async 'seat-confirm'() {
@@ -1530,6 +1575,7 @@
   const tipify = (html) => html.replace(/ title="/g, ' data-tip="');
   let rerender = () => {};
   window.Views = {
+    verifyDialog,
     list: [roster, basic, subjects, evalv, stuSubj, timetable, placement, seats],
     setRerender(f) { rerender = f; },
     importFile,

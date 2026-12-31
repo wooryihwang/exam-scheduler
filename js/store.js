@@ -596,7 +596,13 @@
       if (n) state.rooms[i][field] = n; else delete state.rooms[i][field];
       commit();
     },
-    setRoom(i, field, v) { remember('bs', '고사실 정보'); state.rooms[i][field] = (field === 'cap' || field === 'maxClass' || field === 'stuCount') ? (v === '' ? 0 : Number(v)) : v; commit(); },
+    setRoom(i, field, v) {
+      remember('bs', '고사실 정보');
+      state.rooms[i][field] = (field === 'cap' || field === 'maxClass' || field === 'stuCount') ? (v === '' ? 0 : Number(v)) : v;
+      // 이미 만든 응시현황의 고사실 이름도 같이 바꿈 → 좌석배치도와 수험표에 같은 이름
+      if (field === 'name' && String(v).trim()) state.seating.forEach((r) => { if (r.roomIndex === i) r.room = state.rooms[i].name; });
+      commit();
+    },
     /** 학반 교실(1반~마지막 반)의 최대수용인원을 기준인원으로 일괄 지정 → 바뀐 교실 수 */
     applyClassCap(n) {
       remember('bs', '기준인원 적용');
@@ -844,6 +850,100 @@
       commit();
     },
     /** 모든 교시 자동 배치 (되돌리기 한 번으로 전체 복원) */
+    /** 자동 배치 전 고사실 부족 확인 (slots 를 안 주면 모든 교시) */
+    roomShortage(slots) {
+      const locked = {};
+      for (const sl of S.slots()) { const L = S.cellLockSet(sl.key); if (L.size) { const c = S.cells(sl.key); locked[sl.key] = new Map([...L].map((i) => [i, c[i] || ''])); } }
+      return C.roomShortage(slots || S.slots(), { rooms: state.rooms, sbMap: S.sbMap(), students: S.students(), subjectClasses: state.subjectClasses, locked, skip: new Set(state.plLocks || []) });
+    },
+    /**
+     * 전체 검증: 학생별 시험 겹침 · 배치와 응시현황(좌석) 일치 · 출력물 고사실 일치 · 좌석번호 중복 · 다른 학년과 특별실 겹침
+     * → [{ key, title, ok, skip, items: [문장] }]
+     */
+    verifyAll() {
+      const res = [];
+      const add = (key, title, items, skip) => res.push({ key, title, ok: !skip && !items.length, skip: skip || '', items: items.slice(0, 30), more: Math.max(0, items.length - 30) });
+      const slots = S.slots(), students = S.students();
+      // 1) 학생별 시험 겹침: 한 교시에 응시 과목이 둘 이상인 학생
+      const clash = [];
+      for (const sl of slots) {
+        const subs = new Set(sl.subjects);
+        for (const x of students) { const mine = x.subjects.filter((s) => subs.has(s)); if (mine.length > 1) clash.push(`${sl.title}: ${x.ban} ${x.num}번 ${x.name} — ${mine.map(C.onlySubject).join(', ')} 동시 시험`); }
+      }
+      const remain = C.remainingSubjects(state.evalSubjects, state.timetable);
+      if (remain.length) clash.push('시간표에 넣지 않은 평가 과목: ' + remain.join(', '));
+      add('tt', '학생별 시험 겹침 (한 교시에 두 과목)', clash, state.confirmed.timetable ? '' : '6. 시간표를 확정하면 확인합니다');
+      const seated = state.confirmed.placement && state.seating.length;
+      // 2) 배치표(7단계)와 응시현황(9단계) 고사실 일치
+      const mism = [];
+      if (seated) {
+        const sp = new Set(Object.keys(state.special.students || {}));
+        const at = new Map(state.seating.map((r) => [`${C.studentKey(r.ban, r.num)}|${r.slot}`, r]));
+        for (const sl of slots) {
+          for (const [i, r] of S.roster(sl).rooms) {
+            for (const p of r.list) {
+              const k = C.studentKey(p.ban, p.num);
+              if (sp.has(k)) continue; // 별도실 학생은 따로 확인
+              const rec = at.get(`${k}|${sl.key}`);
+              if (!rec) mism.push(`${sl.title} ${state.rooms[i].name}: ${p.ban} ${p.num}번 ${p.name} — 응시현황에 없음`);
+              else if (rec.roomIndex !== i) mism.push(`${sl.title}: ${p.ban} ${p.num}번 ${p.name} — 배치표 ${state.rooms[i].name}, 응시현황 ${rec.room}`);
+            }
+          }
+        }
+      }
+      add('seat', '고사실 배치표와 응시현황(좌석) 일치', mism, seated ? '' : '7. 학생 배치를 확정하면 확인합니다');
+      // 3) 출력물: 좌석배치도(교실 기준)와 수험표(학생 기준)에 같은 고사실 이름이 찍히는지 · 좌석번호 중복
+      const outErr = [];
+      if (seated) {
+        const seen = new Map();
+        for (const r of state.seating) {
+          const room = r.roomIndex >= S.SPECIAL_BASE ? S.specialRoom(r.roomIndex - S.SPECIAL_BASE + 1) : state.rooms[r.roomIndex];
+          const name = room && room.name;
+          if (!name) outErr.push(`${r.ban} ${r.num}번 ${r.name}: 고사실이 지워졌습니다 (${r.room})`);
+          else if (name !== r.room) outErr.push(`${(slots.find((x) => x.key === r.slot) || {}).title || r.slot} ${r.ban} ${r.num}번 ${r.name}: 좌석배치도는 「${name}」, 수험표는 「${r.room}」 — 고사실 이름이 확정 뒤 바뀜`);
+          if (r.seat > 0) { const k = `${r.slot}|${r.roomIndex}|${r.seat}`; if (seen.has(k)) outErr.push(`${r.room} ${r.seat}번 좌석에 두 학생 (${seen.get(k)}, ${r.ban} ${r.num}번)`); else seen.set(k, `${r.ban} ${r.num}번`); }
+        }
+        C.validateSeating(state.seating, students, slots, state.rooms).forEach((m) => outErr.push(m));
+      }
+      add('out', '좌석배치도·수험표 고사실 일치, 좌석번호 중복 없음', outErr, seated ? '' : '7. 학생 배치를 확정하면 확인합니다');
+      // 4) 다른 학년과 같은 날·같은 시간에 같은 고사실(특별실 등) 사용
+      add('cross', '다른 학년 작업과 고사실 겹침', S.crossGradeConflicts(), '');
+      return res;
+    },
+    /** 다른 학년 작업 공간과 같은 날짜·겹치는 시간에 같은 이름의 고사실을 쓰는지 (학년이 다른 작업만 비교) */
+    crossGradeConflicts() {
+      const used = (x) => {
+        const out = [];
+        for (const sl of C.placeSlots(x.timetable || {})) {
+          const date = (x.dates || [])[sl.day - 1], t = C.timeRange((x.times || {})[sl.key]);
+          if (!date || !t) continue;
+          (x.placement && x.placement[sl.key] || []).forEach((v, i) => {
+            const c = C.parseCell(String(v || '').trim()); const r = (x.rooms || [])[i];
+            const name = r ? String(r.name).trim() : '';
+            if (r && C.isRoomUsable(r) && !/^별도실\s*\d+$/.test(name) && c.type !== 'empty' && c.type !== 'void') out.push({ date, t, room: name, title: sl.title });
+          });
+        }
+        return out;
+      };
+      const me = used(state), myG = C.val(gradeName(state.rows)), out = [];
+      if (!me.length) return out;
+      for (const p of index.list) {
+        if (p.id === index.current) continue;
+        const x = readJSON(pKey(p.id)); if (!x || !x.rows || !x.rows.length) continue;
+        const g = C.val(gradeName(x.rows)); if (!g || g === myG) continue;
+        for (const o of used(x)) for (const m of me) {
+          if (o.date === m.date && o.room === m.room && o.t[0] < m.t[1] && m.t[0] < o.t[1]) out.push(`${m.date} ${m.title}: 「${m.room}」을(를) ${g}학년도 같은 시간(${o.title})에 씁니다`);
+        }
+      }
+      return [...new Set(out)];
+    },
+    /** 개인정보 삭제: 모든 학년 작업·저장 기록(브라우저 안)을 지운다. 학교 이름·화면 설정은 남김 */
+    async wipeStudentData() {
+      S.resetEverything({ keep: false });
+      try { const db = await openDB(); await new Promise((ok, fail) => { const tx = db.transaction(DB_STORE, 'readwrite'); tx.objectStore(DB_STORE).clear(); tx.oncomplete = ok; tx.onerror = () => fail(tx.error); }); } catch (e) { /* 저장 기록이 없는 환경 */ }
+      undoStack = []; redoStack = []; lastBackup = null;
+      commit();
+    },
     autoPlaceAll(fresh) {
       remember('pl', fresh ? '전체 다시 자동 배치' : '전체 자동 배치');
       for (const slot of S.slots()) {
@@ -1169,12 +1269,15 @@
       if (o.school) index.school = o.school;
       if (Array.isArray(o.industry)) index.industry = o.industry;
       if (o.gapFix && typeof o.gapFix === 'object') index.gapFix = o.gapFix;
+      if (typeof o.saveFolder === 'string') index.saveFolder = o.saveFolder;
       if (first && !names.includes((index.list.find((x) => x.id === index.current) || {}).name)) index.current = first;
       state = normalize(readJSON(pKey(index.current)) || blank()); undoStack = []; redoStack = [];
       writeJSON(INDEX_KEY, index);
       commit();
       return names;
     },
+    /** 작업 파일(JSON 글자)의 학년 (모르면 0) */
+    fileGrade(text) { try { const o = JSON.parse(text); return C.val(gradeName(o && o.rows)); } catch (e) { return 0; } },
     importJSON(text) {
       const obj = JSON.parse(text);
       if (!obj || obj.v !== 1 || !Array.isArray(obj.rows)) throw new Error('이 프로그램의 백업 파일이 아닙니다.');

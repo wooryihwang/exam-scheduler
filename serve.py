@@ -16,6 +16,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOKEN = "local"
+DATA_DIR = "고사프로그램데이터"
 
 
 def safe_path(rel):
@@ -46,7 +47,22 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
     def _ok_token(self):
         return self.headers.get("X-Exam-Token") == TOKEN
 
+    def _host_ok(self):
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+        return host in ("localhost", "127.0.0.1", "::1")
+
+    def list_directory(self, path):
+        # 폴더 목록은 보여 주지 않음 (작업 파일 이름 노출 방지)
+        self.send_error(404)
+        return None
+
     def do_GET(self):
+        if not self._host_ok():
+            return self._json(403, {"ok": False})
+        from urllib.parse import unquote
+        rel = unquote(self.path.split("?")[0]).lstrip("/").replace("\\", "/")
+        if rel.lower().endswith(".json") or rel.split("/")[0] == DATA_DIR or rel.startswith("."):
+            return self._json(403, {"ok": False})  # 작업 파일(.json)·숨김 폴더는 주소로 읽을 수 없음 (앱의 /api 로만)
         if self.path.split("?")[0] == "/api/ping":
             if not self._ok_token():
                 return self._json(403, {"ok": False})
@@ -54,7 +70,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if not self.path.startswith("/api/") or not self._ok_token():
+        if not self._host_ok() or not self.path.startswith("/api/") or not self._ok_token():
             return self._json(403, {"ok": False})
         try:
             n = int(self.headers.get("Content-Length") or 0)

@@ -111,6 +111,7 @@
   V.setHomeRerender && V.setHomeRerender(() => { if (current === 'home') render(); });
   S.subscribe(() => render(true));
 
+  Views.go = (id) => go(id);
   function go(id) {
     current = id; history.replaceState(null, '', '#' + id);
     document.body.classList.remove('nav-open');
@@ -467,8 +468,15 @@
 ${had.length ? `지금 있는 ${had.join('·')} 작업은 이 파일 내용으로 바뀝니다.` : '그대로 불러옵니다.'}`, '모든 학년 불러오기', '불러오기'))) { e.target.value = ''; return; }
         const done = S.importAll(text); go('home'); U.toast(`${done.join('·')} 작업을 불러왔습니다.`, 'ok');
       } else {
-        if (S.state.rows.length && !(await U.confirm('현재 데이터를 백업 파일 내용으로 바꿀까요?'))) return;
-        S.importJSON(text); U.toast('백업을 불러왔습니다.', 'ok');
+        const fg = S.fileGrade(text), cg = S.currentGrade();
+        if (fg && fg !== cg) {
+          // 다른 학년 파일: 그 학년 작업 공간을 열고(없으면 만들고) 거기에 불러온다
+          const tp = S.projectOfGrade(fg), has = tp && S.projectHasRows(tp.id);
+          if (!(await U.confirm(`${fg}학년 작업 파일입니다.\n\n${has ? `지금 있는 ${fg}학년 작업이 이 파일 내용으로 바뀝니다.` : `${fg}학년 작업으로 불러옵니다.`}${cg ? ` (지금 열린 ${cg}학년 작업은 그대로 둡니다)` : ''}`, `${fg}학년 작업 불러오기`, '불러오기'))) { e.target.value = ''; return; }
+          S.openGrade(fg);
+        } else if (S.state.rows.length && !(await U.confirm(`지금 ${cg ? cg + '학년 ' : ''}작업을 이 파일 내용으로 바꿀까요?`, '작업 파일 불러오기', '바꾸기'))) { e.target.value = ''; return; }
+        if (S.state.rows.length) await S.autoBackup('작업 파일 불러오기 전'); // 잘못 불러와도 [저장 기록]에서 되돌림
+        S.importJSON(text); U.toast(`${fg ? fg + '학년 ' : ''}작업 파일을 불러왔습니다.`, 'ok');
       }
     } catch (err) { U.alert('백업 파일을 읽지 못했습니다: ' + err.message); }
     e.target.value = '';

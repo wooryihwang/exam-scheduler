@@ -75,6 +75,7 @@
         </section>
       </div>
       ${gapCard()}
+      ${privacyCard()}
       ${outCard()}
     </div>`;
   }
@@ -92,6 +93,24 @@
     }).join('');
     if (!rows) return '';
     return `<section class="card hm-card hm-gapcard"><h3>📌<span>고사장 띄우기 고정</span><span class="hm-sub">초기화하거나 편성현황을 다시 불러와도 이 모양으로 띄웁니다 · 7. 고사장·학생 배치 표 오른쪽 끝에서 바꿈</span></h3>${rows}</section>`;
+  }
+
+  // ---------------------------------------------------------------- 학생 정보 보호 (검토 의견: 저장 위치·접근 제한·암호화·삭제 시점과 절차)
+  function privacyCard() {
+    const where = U.saveDir.has() ? U.saveDir.where() : '';
+    return `<section class="card hm-card hm-privacy">
+      <h3>🔒<span>학생 정보 보호</span><span class="hm-sub">성명·학번이 들어 있는 자료의 보관과 삭제</span></h3>
+      <ul class="hm-priv-list">
+        <li><b>저장 위치</b> — 학생 자료는 이 컴퓨터 안에만 저장되고 인터넷으로 보내지 않습니다: 프로그램 저장소(브라우저 저장소 · 실행 파일은 %LOCALAPPDATA%\\SmartScheduler\\profile)${where ? `, 작업 파일 폴더 <b>${h(where)}</b>` : ''}, 내려받은 작업 파일(.json)</li>
+        <li><b>접근 제한</b> — 개인 PC의 내 Windows 계정에서만 쓰고(계정 암호·화면 잠금), 공용 PC·공유 폴더·메신저 단톡방에 작업 파일을 두지 않습니다.</li>
+        <li><b>암호화</b> — 다른 선생님께 넘기거나 USB로 옮길 때는 작업 파일을 <b>암호 압축</b>(반디집·7-Zip AES-256)하고, 암호는 다른 경로로 알려 줍니다. USB는 BitLocker To Go로 잠급니다.</li>
+        <li><b>삭제 시점</b> — 성적 처리와 이의 신청 기간이 끝나면(학기말) 아래 [학생 자료 모두 지우기]로 지우고, 내려받은 .json·엑셀·PDF 파일과 휴지통도 비웁니다.</li>
+      </ul>
+      <div class="hm-actions">
+        <button class="btn outline xs" data-act="hm-privacy-help">자세한 안내</button>
+        <button class="btn danger xs" data-act="hm-wipe" title="모든 학년 작업, 저장 기록, 작업 파일 폴더의 저장 파일을 지웁니다">학생 자료 모두 지우기</button>
+      </div>
+    </section>`;
   }
 
   // ---------------------------------------------------------------- 출력 설정 (예전 [설정] 창 내용, 모든 학년에 적용)
@@ -150,6 +169,41 @@
           rerender();
           U.toast(`저장 폴더를 「${U.saveDir.where()}」로 정했습니다. 학년별 작업이 학년 폴더에 자동 저장됩니다.`, 'ok');
         } catch (e) { if (e && e.name !== 'AbortError') U.alert('폴더를 고르지 못했습니다: ' + (e.message || e)); }
+      },
+      'hm-privacy-help'() {
+        U.modal({ title: '학생 정보 보호 안내', wide: true, body: `<ol class="priv-steps">
+          <li><b>무엇이 개인정보인가</b>: 나이스 학생편성현황에서 불러온 성명·학번·반·번호, 그리고 이것이 들어 있는 작업 파일(.json)·출력물·엑셀/PDF 저장 파일.</li>
+          <li><b>어디에 저장되는가</b>
+            <ul><li>프로그램 저장소: 웹은 브라우저 저장소(localStorage·IndexedDB), 실행 파일은 <code>%LOCALAPPDATA%\\SmartScheduler\\profile</code></li>
+            <li>작업 파일 폴더: <code>실행파일\\고사프로그램데이터\\N학년 자동저장</code> (맨 위 고사시간표.exe 옆이 아니라 실행파일 폴더 안) 또는 첫 화면에서 고른 폴더 · 맨 위에는 「모든 학년」 파일</li>
+            <li>직접 내려받은 파일: 다운로드 폴더의 <code>…_저장.json</code>, <code>…모든학년_….json</code>, 엑셀·PDF 저장 파일</li></ul>
+            학생 자료를 서버나 인터넷으로 보내는 기능은 없습니다. (웹판은 글꼴과 엑셀·PDF 모듈만 인터넷에서 내려받고, 계산은 모두 이 컴퓨터 안에서 합니다. 실행 파일은 인터넷 없이 동작)</li>
+          <li><b>접근 제한</b>: 개인 업무용 PC의 본인 Windows 계정에서만 사용 · 자리를 비울 때 화면 잠금(⊞+L) · 공용 PC에서는 작업 후 바로 지우기 · 작업 파일 폴더를 네트워크 공유하지 않기.</li>
+          <li><b>암호화</b>: 프로그램이 파일을 따로 암호화하지는 않으므로, 옮길 때는 <b>암호 압축</b>(반디집/7-Zip에서 AES-256, 암호는 문자·전화로 따로 전달), USB는 <b>BitLocker To Go</b>, PC 전체는 <b>BitLocker 드라이브 암호화</b>를 권합니다.</li>
+          <li><b>삭제 시점</b>: 고사 종료 후 성적 처리·이의 신청 기간이 끝나는 학기말. 다음 고사에는 그때의 학생편성현황을 새로 불러오면 되므로 남겨 둘 필요가 없습니다.</li>
+          <li><b>삭제 절차</b>: ① 첫 화면 [학생 자료 모두 지우기] (모든 학년 작업·저장 기록·작업 파일 폴더의 저장 파일과 「모든 학년」 파일 삭제, 학교 이름·화면 테마는 남음) ② 다운로드 폴더의 작업 파일(.json), 엑셀·PDF 저장 파일 삭제 ③ 휴지통 비우기 ④ 출력물 종이는 문서 세단기로 폐기 ⑤ 실행 파일을 다른 PC에서 썼다면 그 PC의 <code>%LOCALAPPDATA%\\SmartScheduler</code> 폴더 삭제.</li></ol>`, buttons: [{ label: '닫기', value: true, cls: 'primary' }] });
+      },
+      async 'hm-wipe'() {
+        const dir = U.saveDir.has();
+        const ok = await U.modal({ title: '학생 자료 모두 지우기', body: `<p>아래 자료를 <b>모두 지웁니다</b>. 되돌릴 수 없습니다.</p><ul class="msg-list loss-list"><li>모든 작업 공간(1·2·3학년 등)의 학생 명단·시간표·배치·좌석</li><li>저장 기록 (자동·수동 저장)</li>${dir ? `<li>작업 파일 폴더 「${h(U.saveDir.where())}」의 학년별 저장 파일과 「모든 학년」 파일</li>` : ''}</ul><p class="hint">학교 이름·화면 테마는 남고, 출력 설정(용지 등)은 처음 값으로 돌아갑니다. 내려받은 파일(다운로드 폴더의 .json·엑셀·PDF)은 직접 지우고 휴지통을 비우세요.</p>`, buttons: [{ label: '그만두기', value: null }, { label: '모두 지우기', value: 'ok', cls: 'danger' }] });
+        if (!ok) return;
+        // 직접 고른 폴더는 권한을 먼저 받는다 (권한이 없으면 파일을 지울 수 없음)
+        let dirOk = dir;
+        if (dir && (await U.saveDir.permission()) !== 'granted') dirOk = (await U.saveDir.request()) === 'granted';
+        const folders = dirOk && Views.folder ? S.projects().map((p) => Views.folder.autoFolder(p)) : [];
+        // 프로그램 저장소를 먼저 비운다 (비운 뒤에는 자동 저장이 새 파일을 만들지 않음)
+        await S.wipeStudentData();
+        let files = 0, left = 0;
+        if (dirOk) {
+          for (const f of folders) { try { files += await U.saveDir.prune(f, /\.json$/i, 0); } catch (e) { /* 무시 */ } }
+          try { files += await U.saveDir.prune('', /모든학년_.*\.json$/i, 0); } catch (e) { /* 무시 */ }
+          for (const f of folders) { const rest = await U.saveDir.list(f); if (rest) left += rest.length; }
+          const rest = await U.saveDir.list(''); if (rest) left += rest.filter((n) => /모든학년_/.test(n)).length;
+        }
+        rerender();
+        if (dir && !dirOk) U.alert(`프로그램 안의 학생 자료는 지웠지만, 작업 파일 폴더 「${U.saveDir.where()}」의 파일은 권한이 없어 지우지 못했습니다.\n탐색기에서 그 폴더의 .json 파일을 직접 지우세요.`);
+        else if (left) U.alert(`작업 파일 ${left}개를 지우지 못했습니다. 탐색기에서 「${U.saveDir.where()}」 폴더의 .json 파일을 직접 지우세요.`);
+        else U.toast(`학생 자료를 모두 지웠습니다.${files ? ` (작업 파일 ${files}개 포함)` : ''} 내려받은 파일과 휴지통도 비우세요.`, 'ok');
       },
       'hm-gapfix-off'(el) { S.clearGapFix(+el.dataset.g); U.toast(`${el.dataset.g}학년 고사장 띄우기 고정을 풀었습니다.`, 'ok'); },
       async 'hm-clear-dir'() { await U.saveDir.clear(); if (Views.folder) Views.folder.saveAll(); rerender(); U.toast(U.saveDir.programDir() ? `이제 프로그램 폴더(${U.saveDir.where()})에 저장합니다.` : '이제 다운로드 폴더에 저장합니다.', 'ok'); },

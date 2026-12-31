@@ -678,6 +678,7 @@
         ${printPair(scopes)}
         <button class="btn outline sm" data-act="out-excel" title="표를 엑셀 파일로 저장 (쪽마다 시트 하나)">📊 엑셀 저장</button>
         <button class="btn outline sm" data-act="out-pdf" title="A4 쪽 그대로 PDF 파일로 저장">📄 PDF 저장</button>
+        <button class="btn outline sm" data-act="o-verify" title="출력 전에 학생별 시험 겹침, 좌석배치도와 수험표의 고사실이 맞는지 확인합니다">✔ 전체 검증</button>
       </div>`;
     const scopeLabel = (scopes.find(([k]) => k === ui.scope) || scopes[0])[1];
     return { ctrl, preview, printBtns: outBar, scopeLabel };
@@ -919,6 +920,7 @@
     },
     actions: {
       'o-tab'(el) { ui.tab = el.dataset.tab; rerender(); },
+      'o-verify'() { if (Views.verifyDialog) Views.verifyDialog(); },
       'o-ops-reset'() { S.setOut('ops', {}); U.toast('시간 운영표를 기본값으로 되돌렸습니다.', 'ok'); },
       async 'o-rot-shuffle'() {
         if (!S.rotationSlots().length) return U.toast('반 전체가 한 교실에서 시험 보는 교시가 없습니다.', 'error');

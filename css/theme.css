@@ -1088,3 +1088,12 @@ body[data-grade="1"] .page:not(.slips)::after, body[data-grade="2"] .page:not(.s
 body[data-grade="1"] .page { --gr-frame: #15803d; }
 body[data-grade="2"] .page { --gr-frame: #1d5fbf; }
 body[data-grade="3"] .page { --gr-frame: #b91c1c; }
+
+/* 검토 의견 반영: 개인정보 카드 · 다시 할 순서 · 전체 검증 */
+.hm-privacy .hm-priv-list { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--text-2, #334155); }
+.hm-privacy .hm-priv-list li { margin: 2px 0; }
+.priv-steps { padding-left: 20px; line-height: 1.7; font-size: 14px; } .priv-steps li { margin: 6px 0; } .priv-steps code { background: #f1f5f9; padding: 0 4px; border-radius: 4px; font-size: 12.5px; }
+.redo-box { background: #f0f7ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px 12px; margin: 10px 0; font-size: 13.5px; } .redo-box ol { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
+.verify-list { list-style: none; padding: 0; margin: 0; } .verify-list > li { border: 1px solid var(--line, #e2e8f0); border-radius: 10px; padding: 8px 12px; margin: 6px 0; }
+.verify-list > li.ok { background: #f0fdf4; border-color: #bbf7d0; } .verify-list > li.bad { background: #fef2f2; border-color: #fecaca; } .verify-list > li.skip { background: #f8fafc; }
+.verify-list > li ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; max-height: 220px; overflow: auto; }
