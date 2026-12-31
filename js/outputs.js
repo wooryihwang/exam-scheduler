@@ -399,7 +399,7 @@
       else if (r) room = r.room;
       return `<tr class="${cls} ${pi === 0 && di > 0 ? 'day-top' : ''}">${pi === 0 ? `<td class="day" rowspan="${periods.length}"><div class="d">${d}일차</div><div class="dt">${h(U.fmtDateShort(st().dates[d - 1]))}</div></td>` : ''}<td class="per">${p}</td><td class="time">${time ? h(time).replace('~', '~<wbr>') : '-'}</td><td class="subj">${h(subj)}</td><td class="room">${h(room)}</td><td class="seat">${st().out.slipSeat ? h(seat) : ''}</td></tr>`;
     }).join('')).join('');
-    return `<div class="slip ticket">
+    return `<div class="slip ticket g${C.val(x.grade) || S.currentGrade() || ''}">
       <div class="tk-bar"></div>
       <div class="tk-head"><span class="tk-title">${h(S.title())}</span> <span class="tk-suffix">수험표</span></div>
       <div class="tk-id"><span><small>학번</small><b class="acc">${C.studentNo(x.grade, x.ban, x.num)}</b></span><span><small>성명</small><b>${h(x.name)}</b></span>${S.isIndustry(x) ? '<span class="ind-tag">위탁학생</span>' : ''}</div>
