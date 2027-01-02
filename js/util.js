@@ -68,7 +68,17 @@
   });
 
   // ---------------------------------------------------------------- 파일
+  // 작업 파일(.json)은 내려받기 전에 이 PC 전용 열쇠로 잠근다 (filelock.js)
+  const lockJSON = async (name, data) => {
+    if (!/\.json$/i.test(name) || !window.FileLock) return data;
+    const text = data instanceof Blob ? await data.text() : String(data);
+    return new Blob([await window.FileLock.seal(text)], { type: 'application/json' });
+  };
   U.download = (name, data, type = 'application/json') => {
+    if (/\.json$/i.test(name) && window.FileLock) return lockJSON(name, data).then((b) => rawDownload(name, b, type));
+    return rawDownload(name, data, type);
+  };
+  const rawDownload = (name, data, type) => {
     const blob = data instanceof Blob ? data : new Blob([data], { type });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -91,6 +101,12 @@
       tx.oncomplete = () => { r.result.close(); ok(q && q.result); };
       tx.onerror = () => { r.result.close(); fail(tx.error); };
     };
+  });
+  // 파일 잠금 열쇠도 같은 저장소(이 PC·이 프로그램)에 둔다
+  if (window.FileLock) window.FileLock.setStore({
+    get: () => kv('readonly', (s) => s.get('fileKey')),
+    set: (v) => kv('readwrite', (s) => s.put(v, 'fileKey')),
+    del: () => kv('readwrite', (s) => s.delete('fileKey')),
   });
   let saveDir = null;
   // 프로그램 폴더 저장: 실행 파일(exe)이나 로컬 서버(serve.py)로 열면, 프로그램이 있는 폴더 안에 바로 저장한다.
@@ -178,6 +194,8 @@
   /** 저장 폴더에 파일을 쓴다. replace: 새로 쓴 뒤 지울 예전 파일 이름. 성공하면 저장 위치 글자, 아니면 '' */
   async function writeToSaveDir(name, blob, sub2, ask = true, replace = '') {
     await saveDirLoaded;
+    if (!saveDir && !server) return '';
+    blob = await lockJSON(name, blob);
     if (!saveDir && server) {
       try {
         await api('/api/file', { path: relPath(sub2, name), data: await blob.text() });

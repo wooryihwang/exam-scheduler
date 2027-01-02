@@ -76,6 +76,8 @@
   }
 
   const ui = { rosterQ: '', stuQ: '', seatFilter: { day: '', period: '', room: '', q: '' }, rosterPage: 0, seatShow: 200 };
+  /** 백업 파일: 저장 폴더의 학년 자동저장 폴더에(없으면 다운로드 폴더로). 작업 파일은 util 에서 잠긴다 */
+  const saveBackup = (name) => U.saveWork(name, S.exportJSON(), Views.folder ? Views.folder.autoFolder(S.currentProject()) : '');
   /** 3: 확정 취소 확인 — 무엇이 사라지는지 보여 주고, 백업 파일을 먼저 내려받을 수 있게 한다 */
   async function unconfirmDialog(step, label) {
     const loss = S.unconfirmLoss(step);
@@ -84,13 +86,13 @@
       body: `<p>확정을 취소하면 아래 내용이 <b>사라지거나 다시 해야</b> 합니다.</p>
         ${loss.length ? `<ul class="msg-list loss-list">${loss.map((x) => `<li>${h(x)}</li>`).join('')}</ul>` : '<p class="muted">사라지는 작업은 없습니다.</p>'}
         ${redoSteps(step)}
-        <p class="hint">※ 되돌릴 수 없습니다. 불안하면 <b>백업 저장 후 취소</b>를 누르세요 — 지금 상태가 파일로 내려받아진 뒤 취소됩니다.</p>`,
+        <p class="hint">※ 되돌릴 수 없습니다. 불안하면 <b>백업 저장 후 취소</b>를 누르세요 — 지금 상태를 작업 파일로 저장(잠금)한 뒤 취소됩니다.</p>`,
       buttons: [{ label: '그만두기', value: null }, ...(loss.length ? [{ label: '백업 저장 후 취소', value: 'backup' }] : []), { label: '확정 취소', value: 'ok', cls: 'danger-text ghost' }],
     });
     if (!v) return false;
     if (v === 'backup') {
       const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-      U.download(`고사배치_${S.currentProject().name}_${stamp}_취소전.json`, S.exportJSON());
+      await saveBackup(`고사배치_${S.currentProject().name}_${stamp}_취소전.json`); // 저장 폴더에(없으면 다운로드), 잠가서
     }
     return true;
   }
@@ -276,7 +278,7 @@
         if (v !== 'ok') return;
         if (backup) {
           const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-          U.download(`고사배치_${cur}_${stamp}_새고사전.json`, S.exportJSON());
+          await saveBackup(`고사배치_${cur}_${stamp}_새고사전.json`);
         }
         const done = await S.newExam({ keepCodes, allGrades });
         U.toast(`${done.join(', ')} 작업을 새 고사로 비웠습니다. 학생편성현황 파일을 불러오세요.${keepCodes ? ' (과목코드 유지)' : ''}`, 'ok');

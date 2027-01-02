@@ -68,7 +68,7 @@
           <h3>${I.file}<span>학년별 작업</span><span class="hm-sub">파일 저장 · 초기화</span></h3>
           <div class="hm-grades">${[1, 2, 3].map(gradeRow).join('')}</div>
           <div class="hm-actions">
-            <button class="btn outline xs" data-act="dl-all" title="1·2·3학년 작업과 학교 이름·위탁학생·띄우기 고정을 한 파일로 저장합니다. 다른 선생님께 넘기거나 다른 PC로 옮길 때 씁니다." ${anyData ? '' : 'disabled'}>${I.down} 모든 학년 한 파일로 저장</button>
+            <button class="btn outline xs" data-act="dl-all" title="1·2·3학년 작업과 학교 이름·위탁학생·띄우기 고정을 한 파일로 저장합니다. 업데이트 전 한 벌 보관용입니다. 파일은 이 PC 전용으로 잠겨, 만든 PC의 이 프로그램에서만 열립니다." ${anyData ? '' : 'disabled'}>${I.down} 모든 학년 한 파일로 저장</button>
             <label class="btn outline xs" for="restore-file" title="저장해 둔 작업 파일(JSON)을 지금 학년 작업으로 불러옵니다">${I.up} 작업 파일 열기</label>
             <button class="btn danger xs hm-all-reset" data-act="reset-ask" data-g="all" title="1·2·3학년 작업을 모두 비웁니다 (별도 고사실·위탁 학생 유지 여부를 물음)">전체 초기화</button>
           </div>
@@ -103,7 +103,7 @@
       <ul class="hm-priv-list">
         <li><b>저장 위치</b> — 학생 자료는 이 컴퓨터 안에만 저장되고 인터넷으로 보내지 않습니다: 프로그램 저장소(브라우저 저장소 · 실행 파일은 %LOCALAPPDATA%\\SmartScheduler\\profile)${where ? `, 작업 파일 폴더 <b>${h(where)}</b>` : ''}, 내려받은 작업 파일(.json)</li>
         <li><b>접근 제한</b> — 개인 PC의 내 Windows 계정에서만 쓰고(계정 암호·화면 잠금), 공용 PC·공유 폴더·메신저 단톡방에 작업 파일을 두지 않습니다.</li>
-        <li><b>암호화</b> — 다른 선생님께 넘기거나 USB로 옮길 때는 작업 파일을 <b>암호 압축</b>(반디집·7-Zip AES-256)하고, 암호는 다른 경로로 알려 줍니다. USB는 BitLocker To Go로 잠급니다.</li>
+        <li><b>암호화</b> — 프로그램이 만드는 작업 파일(.json)은 모두 <b>이 PC 전용 열쇠로 잠겨(AES-256)</b> 저장됩니다. 파일이 USB·메신저로 새어 나가도 내용을 볼 수 없고, 만든 PC의 이 프로그램에서만 열립니다. 엑셀·PDF로 저장한 출력물은 잠기지 않으니 따로 관리하세요.</li>
         <li><b>삭제 시점</b> — 성적 처리와 이의 신청 기간이 끝나면(학기말) 아래 [학생 자료 모두 지우기]로 지우고, 내려받은 .json·엑셀·PDF 파일과 휴지통도 비웁니다.</li>
       </ul>
       <div class="hm-actions">
@@ -179,13 +179,16 @@
             <li>직접 내려받은 파일: 다운로드 폴더의 <code>…_저장.json</code>, <code>…모든학년_….json</code>, 엑셀·PDF 저장 파일</li></ul>
             학생 자료를 서버나 인터넷으로 보내는 기능은 없습니다. (웹판은 글꼴과 엑셀·PDF 모듈만 인터넷에서 내려받고, 계산은 모두 이 컴퓨터 안에서 합니다. 실행 파일은 인터넷 없이 동작)</li>
           <li><b>접근 제한</b>: 개인 업무용 PC의 본인 Windows 계정에서만 사용 · 자리를 비울 때 화면 잠금(⊞+L) · 공용 PC에서는 작업 후 바로 지우기 · 작업 파일 폴더를 네트워크 공유하지 않기.</li>
-          <li><b>암호화</b>: 프로그램이 파일을 따로 암호화하지는 않으므로, 옮길 때는 <b>암호 압축</b>(반디집/7-Zip에서 AES-256, 암호는 문자·전화로 따로 전달), USB는 <b>BitLocker To Go</b>, PC 전체는 <b>BitLocker 드라이브 암호화</b>를 권합니다.</li>
+          <li><b>암호화 (작업 파일 잠금)</b>: 자동 저장·저장·「모든 학년」·확정 취소 전/새 고사 전 백업 등 프로그램이 쓰는 작업 파일(.json)은 모두 <b>AES-256으로 잠겨</b> 저장됩니다. 열쇠는 처음 저장할 때 만들어져 이 PC의 프로그램 저장소에만 있고(꺼낼 수 없음), 암호를 입력할 필요는 없습니다.
+            <ul><li>잠긴 파일은 <b>만든 PC의 같은 프로그램</b>에서만 열립니다. 실행파일과 웹판은 서로의 파일을 열지 못하고, 다른 PC·다른 선생님에게 파일로 넘길 수 없습니다(그 PC에서 학생편성현황 엑셀부터 새로 작업).</li>
+            <li>[학생 자료 모두 지우기]를 하면 열쇠도 버려, 그 전에 저장한 파일은 어디에 남아 있든 열리지 않습니다.</li>
+            <li>잠금 기능이 생기기 전에 만든 파일은 잠겨 있지 않으니 지우세요. 엑셀·PDF 저장 파일도 잠기지 않습니다. PC 전체는 <b>BitLocker 드라이브 암호화</b>를 권합니다.</li></ul></li>
           <li><b>삭제 시점</b>: 고사 종료 후 성적 처리·이의 신청 기간이 끝나는 학기말. 다음 고사에는 그때의 학생편성현황을 새로 불러오면 되므로 남겨 둘 필요가 없습니다.</li>
           <li><b>삭제 절차</b>: ① 첫 화면 [학생 자료 모두 지우기] (모든 학년 작업·저장 기록·작업 파일 폴더의 저장 파일과 「모든 학년」 파일 삭제, 학교 이름·화면 테마는 남음) ② 다운로드 폴더의 작업 파일(.json), 엑셀·PDF 저장 파일 삭제 ③ 휴지통 비우기 ④ 출력물 종이는 문서 세단기로 폐기 ⑤ 실행 파일을 다른 PC에서 썼다면 그 PC의 <code>%LOCALAPPDATA%\\SmartScheduler</code> 폴더 삭제.</li></ol>`, buttons: [{ label: '닫기', value: true, cls: 'primary' }] });
       },
       async 'hm-wipe'() {
         const dir = U.saveDir.has();
-        const ok = await U.modal({ title: '학생 자료 모두 지우기', body: `<p>아래 자료를 <b>모두 지웁니다</b>. 되돌릴 수 없습니다.</p><ul class="msg-list loss-list"><li>모든 작업 공간(1·2·3학년 등)의 학생 명단·시간표·배치·좌석</li><li>저장 기록 (자동·수동 저장)</li>${dir ? `<li>작업 파일 폴더 「${h(U.saveDir.where())}」의 학년별 저장 파일과 「모든 학년」 파일</li>` : ''}</ul><p class="hint">학교 이름·화면 테마는 남고, 출력 설정(용지 등)은 처음 값으로 돌아갑니다. 내려받은 파일(다운로드 폴더의 .json·엑셀·PDF)은 직접 지우고 휴지통을 비우세요.</p>`, buttons: [{ label: '그만두기', value: null }, { label: '모두 지우기', value: 'ok', cls: 'danger' }] });
+        const ok = await U.modal({ title: '학생 자료 모두 지우기', body: `<p>아래 자료를 <b>모두 지웁니다</b>. 되돌릴 수 없습니다.</p><ul class="msg-list loss-list"><li>모든 작업 공간(1·2·3학년 등)의 학생 명단·시간표·배치·좌석</li><li>저장 기록 (자동·수동 저장)</li>${dir ? `<li>작업 파일 폴더 「${h(U.saveDir.where())}」의 학년별 저장 파일과 「모든 학년」 파일</li>` : ''}<li>작업 파일 잠금 열쇠 — 지금까지 저장한 작업 파일(.json)은 다운로드 폴더·USB 등 어디에 남아 있어도 <b>더 이상 열리지 않습니다</b></li></ul><p class="hint">학교 이름·화면 테마는 남고, 출력 설정(용지 등)은 처음 값으로 돌아갑니다. 내려받은 파일(다운로드 폴더의 .json·엑셀·PDF)은 직접 지우고 휴지통을 비우세요.</p>`, buttons: [{ label: '그만두기', value: null }, { label: '모두 지우기', value: 'ok', cls: 'danger' }] });
         if (!ok) return;
         // 직접 고른 폴더는 권한을 먼저 받는다 (권한이 없으면 파일을 지울 수 없음)
         let dirOk = dir;
@@ -193,6 +196,7 @@
         const folders = dirOk && Views.folder ? S.projects().map((p) => Views.folder.autoFolder(p)) : [];
         // 프로그램 저장소를 먼저 비운다 (비운 뒤에는 자동 저장이 새 파일을 만들지 않음)
         await S.wipeStudentData();
+        if (window.FileLock) await FileLock.reset(); // 열쇠를 버려, 어디에 남은 작업 파일도 못 열게
         let files = 0, left = 0;
         if (dirOk) {
           for (const f of folders) { try { files += await U.saveDir.prune(f, /\.json$/i, 0); } catch (e) { /* 무시 */ } }

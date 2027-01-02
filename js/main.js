@@ -344,7 +344,7 @@
       if (!p || !S.projectHasRows(p.id)) return U.toast('그 학년에는 저장할 자료가 없습니다.', 'error');
       downloadProject(p);
     },
-    /** 모든 학년을 한 파일로 (다른 선생님께 넘기기·다른 PC로 옮기기) */
+    /** 모든 학년을 한 파일로 (한 벌 보관 — 이 PC 전용으로 잠김) */
     'dl-all'() {
       const list = S.projects().filter((p) => S.projectHasRows(p.id));
       if (!list.length) return U.toast('저장할 자료가 없습니다.', 'error');
@@ -459,7 +459,7 @@
   document.getElementById('restore-file').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const text = await U.readFile(f, 'text');
+      const text = await FileLock.open(await U.readFile(f, 'text')); // 잠긴 작업 파일은 이 PC 열쇠로 풀고, 예전 파일은 그대로
       if (S.isAllFile(text)) {
         const o = JSON.parse(text), names = o.projects.map((p) => p.name).join('·');
         const had = o.projects.filter((p) => S.projects().some((x) => x.name === p.name && S.projectHasRows(x.id))).map((p) => p.name);
@@ -478,7 +478,7 @@ ${had.length ? `지금 있는 ${had.join('·')} 작업은 이 파일 내용으�
         if (S.state.rows.length) await S.autoBackup('작업 파일 불러오기 전'); // 잘못 불러와도 [저장 기록]에서 되돌림
         S.importJSON(text); U.toast(`${fg ? fg + '학년 ' : ''}작업 파일을 불러왔습니다.`, 'ok');
       }
-    } catch (err) { U.alert('백업 파일을 읽지 못했습니다: ' + err.message); }
+    } catch (err) { if (err && err.locked) U.alert(err.message, '열 수 없는 작업 파일'); else U.alert('백업 파일을 읽지 못했습니다: ' + err.message); }
     e.target.value = '';
   });
 
