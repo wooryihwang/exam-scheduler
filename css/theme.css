@@ -1116,13 +1116,12 @@ body[data-grade="3"] .page { --gr-frame: #b91c1c; }
 .th-label:focus { outline: none; border: 1px solid var(--navy); background: #fff; }
 #roster-tbody td { white-space: nowrap; }
 
-/* 고친 뒤 아직 확정하지 않음: 확정 버튼을 깜박여 알림 */
-.btn.confirm.attn { animation: confirm-attn 1.1s ease-in-out infinite; }
+/* 고친 뒤 아직 확정하지 않음: 확정 버튼을 또렷하게 깜박여 알림 — 바탕·글씨·테두리가 함께 바뀜
+   (움직임이 아니라 색이 켜졌다 꺼지는 것이라 Windows '애니메이션 효과'를 끈 PC에서도 그대로 깜박임) */
+.btn.confirm.attn, .btn.confirm.attn:hover { animation: confirm-attn 1s steps(1, end) infinite !important; outline-offset: 2px; }
 @keyframes confirm-attn {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--navy) 60%, transparent); filter: none; }
-  50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--navy) 0%, transparent); filter: brightness(1.18); }
+  0% { background: var(--navy); color: #fff; border-color: var(--navy); outline: 3px solid transparent; box-shadow: none; }
+  50% { background: #ffd43b; color: #1f2937; border-color: #f59e0b; outline: 3px solid #f59e0b; box-shadow: 0 0 0 6px rgba(245, 158, 11, .35); }
 }
-/* Windows '애니메이션 효과'를 끈 PC(학교 PC에 흔함)에서도 깜박이도록: 움직임 없이 테두리만 켜졌다 꺼짐 */
-@media (prefers-reduced-motion: reduce) { .btn.confirm.attn { animation: confirm-attn-still 1.2s steps(1, end) infinite !important; outline-offset: 2px; } }
-@keyframes confirm-attn-still { 0% { outline: 3px solid #f59e0b; } 50% { outline: 3px solid transparent; } }
+@media print { .btn.confirm.attn { animation: none !important; } }
 @media print { .btn.confirm.attn { animation: none; } }
