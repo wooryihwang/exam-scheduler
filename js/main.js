@@ -114,6 +114,7 @@
   Views.go = (id) => go(id);
   function go(id) {
     current = id; history.replaceState(null, '', '#' + id);
+    V.navSeq = (V.navSeq || 0) + 1;   // 화면을 새로 연 횟수 (확정 버튼 깜박임 기준)
     document.body.classList.remove('nav-open');
     render(); window.scrollTo(0, 0);
   }

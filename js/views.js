@@ -41,8 +41,22 @@
     'pl-confirm': '배치를 확정하면 고사실별 학생 명단과 좌석이 만들어집니다. 고칠 곳이 있으면 확정되지 않고 빨간 칸으로 알려 줍니다.',
     'pl-unconfirm': '확정을 풀고 배치를 다시 고칩니다. 좌석은 다시 확정할 때 새로 만들어집니다. (별도실 지정은 그대로)',
   };
-  const confirmBtn = (on, labelOn, labelOff, act) =>
-    `<button class="btn confirm ${on ? 'outline' : 'primary'}" data-act="${act}"${CONFIRM_TIPS[act] ? ` title="${CONFIRM_TIPS[act]}"` : ''}>${h(on ? labelOn : labelOff)}</button>`;
+  /** 확정 버튼 깜박임: 그 단계를 (확정 안 된 채로) 연 뒤 하나라도 고치면 [확정]을 깜박여 알린다.
+   *  화면을 열 때의 변경 횟수(S.rev)를 기준으로, 그 뒤 바뀌면 '고침'. 한 번 고친 단계는 확정할 때까지 계속 깜박임.
+   *  확정돼 있던 동안·학년을 바꾼 때는 기준을 새로 잡는다 (확정 취소만 한 것으로는 깜박이지 않음). */
+  const attnBase = {};
+  function editedSinceOpen(step, locked) {
+    const pid = (S.currentProject() || {}).id, nav = (window.Views && window.Views.navSeq) || 0;
+    let a = attnBase[step];
+    if (!a || a.pid !== pid || locked || a.locked) a = attnBase[step] = { pid, rev: S.rev, locked, nav, touched: false };
+    else if (a.nav !== nav) { a.nav = nav; if (!a.touched) a.rev = S.rev; }   // 다시 연 화면: 아직 안 고쳤으면 기준을 지금으로
+    if (!locked && S.rev > a.rev) a.touched = true;
+    return !locked && a.touched;
+  }
+  const confirmBtn = (on, labelOn, labelOff, act) => {
+    const attn = editedSinceOpen(act.replace(/-(un)?confirm$/, ''), on);
+    return `<button class="btn confirm ${on ? 'outline' : 'primary'}${attn ? ' attn' : ''}" data-act="${act}"${attn ? ' title="고친 내용이 있습니다. 다 마쳤으면 눌러 확정하세요."' : CONFIRM_TIPS[act] ? ` title="${CONFIRM_TIPS[act]}"` : ''}>${h(on ? labelOn : labelOff)}</button>`;
+  };
   const stat = (label, value, sub = '') => `<div class="stat"><div class="stat-label">${h(label)}</div><div class="stat-value">${value}</div>${sub ? `<div class="stat-sub">${sub}</div>` : ''}</div>`;
   const searchBox = (id, ph, value = '', filter = '') => `<input class="input search" type="search" data-change="${id}" ${filter ? `data-filter="${filter}"` : ''} placeholder="${h(ph)}" value="${h(value)}">`;
 
