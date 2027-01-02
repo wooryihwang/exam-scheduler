@@ -167,7 +167,12 @@ body[data-grade] .proj-select { box-shadow: inset 3px 0 0 var(--navy); }
 
 /* ------------------------------------------------------------ 1단계: 파일 선택 패널 */
 .import-panel { background: var(--sky); border: 1px solid var(--sky-line); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; transition: box-shadow .15s; }
-.import-panel { position: relative; border: 2px dashed var(--sky-line); }
+.import-panel { position: relative; }
+/* 끌어 놓기 자리: 평소에도 보이는 점선 상자 */
+.imp-drop { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 16px 20px; border: 2px dashed color-mix(in srgb, var(--navy) 45%, transparent); border-radius: 12px; background: color-mix(in srgb, #fff 70%, transparent); color: var(--navy); }
+.imp-drop .imp-drop-ic { font-size: 34px; line-height: 1; margin: 0; color: inherit; }
+.imp-drop b { display: block; font-size: 16px; font-weight: 800; }
+.imp-drop div span { display: block; margin-top: 3px; font-size: 12.5px; color: var(--text-3); }
 /* 파일을 끌고 오면: 상자 전체를 덮는 '여기에 놓기' 안내 */
 .import-panel.drag-over { border-color: var(--navy); box-shadow: 0 0 0 4px color-mix(in srgb, var(--navy) 20%, transparent); }
 .import-panel.drag-over::after { content: '⬇  여기에 놓으면 학생편성현황 파일을 불러옵니다'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: color-mix(in srgb, var(--sky) 94%, transparent); color: var(--navy); font-size: 20px; font-weight: 800; pointer-events: none; z-index: 2; }

@@ -616,7 +616,7 @@ ${had.length ? `지금 있는 ${had.join('·')} 작업은 이 파일 내용으�
   let dragDepth = 0;
   const setOver = (on) => { const p = neisPanel(); if (p) p.classList.toggle('drag-over', on); document.body.classList.toggle('file-drag', on); };
   document.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; setOver(true); });
-  document.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  document.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); });   // dropEffect 는 건드리지 않음 (보내는 쪽이 허용한 방식과 어긋나면 놓기가 막힘)
   document.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) setOver(false); });
   document.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;

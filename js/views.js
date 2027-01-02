@@ -161,8 +161,9 @@
             <div class="imp-row">
               <span class="imp-label">예시 샘플:</span>
               ${[1, 2, 3].map((n) => `<button class="btn outline sample g${n}" data-act="load-sample" data-g="${n}" title="${n}학년 가상 체험 데이터 (실제 인물과 무관)"><i></i>${n}학년 샘플</button>`).join('')}
-              <span class="imp-hint"><b>📂 탐색기에서 엑셀 파일을 이 상자(또는 화면 아무 곳)에 끌어다 놓아도 됩니다.</b> 기존 「기말고사 프로그램(.xlsm)」 파일을 놓으면 진행한 작업을 그대로 이어받습니다. 파일은 이 컴퓨터 안에서만 읽습니다.</span>
             </div>
+            <div class="imp-drop"><span class="imp-drop-ic">📂</span><div><b>나이스 엑셀 파일을 여기로 끌어다 놓으세요</b>
+              <span>탐색기에서 파일을 끌어 이 상자 안(또는 화면 아무 곳)에 놓으면 바로 불러옵니다. 기존 「기말고사 프로그램(.xlsm)」 파일을 놓으면 진행한 작업을 그대로 이어받습니다. 파일은 이 컴퓨터 안에서만 읽습니다.</span></div></div>
           </div>
           <details class="guide first-guide">
             <summary><b>처음이세요? 3분 안내</b> <span class="muted">— 열 단계를 어떤 순서로 하는지</span></summary>
