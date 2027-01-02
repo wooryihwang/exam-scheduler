@@ -456,8 +456,8 @@
   };
   document.addEventListener('input', onChange);
   document.addEventListener('change', onChange);
-  document.getElementById('restore-file').addEventListener('change', async (e) => {
-    const f = e.target.files[0]; if (!f) return;
+  /** 작업 파일(.json) 열기 — [파일 열기] 버튼과 끌어 놓기가 함께 쓴다 */
+  async function openWorkFile(f) {
     try {
       const text = await FileLock.open(await U.readFile(f, 'text')); // 잠긴 작업 파일은 이 PC 열쇠로 풀고, 예전 파일은 그대로
       if (S.isAllFile(text)) {
@@ -465,20 +465,24 @@
         const had = o.projects.filter((p) => S.projects().some((x) => x.name === p.name && S.projectHasRows(x.id))).map((p) => p.name);
         if (!(await U.confirm(`모든 학년 작업 파일입니다: ${names}${o.school ? ` (${o.school})` : ''}
 
-${had.length ? `지금 있는 ${had.join('·')} 작업은 이 파일 내용으로 바뀝니다.` : '그대로 불러옵니다.'}`, '모든 학년 불러오기', '불러오기'))) { e.target.value = ''; return; }
+${had.length ? `지금 있는 ${had.join('·')} 작업은 이 파일 내용으로 바뀝니다.` : '그대로 불러옵니다.'}`, '모든 학년 불러오기', '불러오기'))) { return; }
         const done = S.importAll(text); go('home'); U.toast(`${done.join('·')} 작업을 불러왔습니다.`, 'ok');
       } else {
         const fg = S.fileGrade(text), cg = S.currentGrade();
         if (fg && fg !== cg) {
           // 다른 학년 파일: 그 학년 작업 공간을 열고(없으면 만들고) 거기에 불러온다
           const tp = S.projectOfGrade(fg), has = tp && S.projectHasRows(tp.id);
-          if (!(await U.confirm(`${fg}학년 작업 파일입니다.\n\n${has ? `지금 있는 ${fg}학년 작업이 이 파일 내용으로 바뀝니다.` : `${fg}학년 작업으로 불러옵니다.`}${cg ? ` (지금 열린 ${cg}학년 작업은 그대로 둡니다)` : ''}`, `${fg}학년 작업 불러오기`, '불러오기'))) { e.target.value = ''; return; }
+          if (!(await U.confirm(`${fg}학년 작업 파일입니다.\n\n${has ? `지금 있는 ${fg}학년 작업이 이 파일 내용으로 바뀝니다.` : `${fg}학년 작업으로 불러옵니다.`}${cg ? ` (지금 열린 ${cg}학년 작업은 그대로 둡니다)` : ''}`, `${fg}학년 작업 불러오기`, '불러오기'))) { return; }
           S.openGrade(fg);
-        } else if (S.state.rows.length && !(await U.confirm(`지금 ${cg ? cg + '학년 ' : ''}작업을 이 파일 내용으로 바꿀까요?`, '작업 파일 불러오기', '바꾸기'))) { e.target.value = ''; return; }
+        } else if (S.state.rows.length && !(await U.confirm(`지금 ${cg ? cg + '학년 ' : ''}작업을 이 파일 내용으로 바꿀까요?`, '작업 파일 불러오기', '바꾸기'))) { return; }
         if (S.state.rows.length) await S.autoBackup('작업 파일 불러오기 전'); // 잘못 불러와도 [저장 기록]에서 되돌림
         S.importJSON(text); U.toast(`${fg ? fg + '학년 ' : ''}작업 파일을 불러왔습니다.`, 'ok');
       }
     } catch (err) { if (err && err.locked) U.alert(err.message, '열 수 없는 작업 파일'); else U.alert('백업 파일을 읽지 못했습니다: ' + err.message); }
+  }
+  document.getElementById('restore-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    await openWorkFile(f);
     e.target.value = '';
   });
 
@@ -606,21 +610,23 @@ ${had.length ? `지금 있는 ${had.join('·')} 작업은 이 파일 내용으�
   // 끌기 직후의 클릭(칸 편집 창 열림 등)은 무시
   document.addEventListener('click', (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
 
-  // 파일 끌어 놓기 (나이스 파일)
-  document.addEventListener('dragover', (e) => {
-    const t = e.target.closest('[data-drop="neis"]');
-    if (t && e.dataTransfer.types.includes('Files')) { e.preventDefault(); t.classList.add('drag-over'); }
-  });
-  document.addEventListener('dragleave', (e) => { const t = e.target.closest('[data-drop="neis"]'); if (t && !t.contains(e.relatedTarget)) t.classList.remove('drag-over'); });
+  // 파일 끌어 놓기: 1단계(자료 없음)에서는 화면 어디에 놓아도 나이스 엑셀을 불러오고, 작업 파일(.json)은 어느 화면에서든 연다
+  const hasFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  const neisPanel = () => document.querySelector('[data-drop="neis"]');
+  let dragDepth = 0;
+  const setOver = (on) => { const p = neisPanel(); if (p) p.classList.toggle('drag-over', on); document.body.classList.toggle('file-drag', on); };
+  document.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; setOver(true); });
+  document.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  document.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) setOver(false); });
   document.addEventListener('drop', (e) => {
-    const t = e.target.closest('[data-drop="neis"]');
-    if (!t) return;
-    e.preventDefault(); t.classList.remove('drag-over');
-    const f = e.dataTransfer.files[0]; if (f) V.importFile(f);
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; setOver(false);
+    const f = e.dataTransfer.files[0]; if (!f) return;
+    if (/\.json$/i.test(f.name)) return openWorkFile(f);
+    if (!/\.(xlsx|xls|xlsm|xlsb)$/i.test(f.name)) return U.alert(`「${f.name}」은(는) 불러올 수 없는 파일입니다.\n나이스 학생편성현황 엑셀(.xlsx·.xls) 또는 작업 파일(.json)을 놓아 주세요.`);
+    if (neisPanel()) return V.importFile(f);
+    U.toast('나이스 엑셀 파일은 1. 학생편성현황에서 자료를 불러오기 전에 놓아 주세요. (지금 작업을 비우고 새로 하려면 1단계의 🆕 새 고사 시작)', 'error');
   });
-  // 파일을 창 밖에 떨어뜨렸을 때 브라우저가 파일을 여는 것을 방지
-  window.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
-  window.addEventListener('drop', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 
   window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id !== current && views.find((v) => v.id === id)) go(id); });
   render();
