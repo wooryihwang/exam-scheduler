@@ -185,7 +185,7 @@
       const conv = list.filter((x) => x.convenience).length;
       const spSt = s.special.students || {};
       const spN = list.filter((x) => spSt[x.key] && spSt[x.key].room).length;
-      const spBtns = (x) => [1, 2].map((k) => { const on = spSt[x.key] && spSt[x.key].room === k; return `<button class="btn xs sp-pre ${on ? 'on' : 'ghost'}" data-act="roster-sp" data-key="${h(x.key)}" data-room="${on ? 0 : k}" title="${on ? '별도 고사실 지정을 풉니다' : `별도 ${k}실(${h(S.specialRoom(k).name)})에서 시험을 봅니다. 자세한 설정은 8. 별도 고사실에서`}">${on ? '✓ ' : ''}별도 ${k}실</button>`; }).join('');
+      const spBtns = (x) => [1, 2].map((k) => { const on = spSt[x.key] && spSt[x.key].room === k; return `<button class="btn xs sp-pre ${on ? 'on' : 'ghost'}" data-act="roster-sp" data-key="${h(x.key)}" data-room="${on ? 0 : k}" title="${on ? '별도 고사실 지정을 풉니다' : `별도 ${k}실(${h(S.specialRoom(k).name)})에서 시험을 봅니다. 자세한 설정은 8. 별도 고사실에서`}">${on ? '✓ ' : ''}별도 ${k}실</button>`; }).map((b) => `<td class="center">${b}</td>`).join('');
       const indOn = S.industryEnabled();
       const indN = indOn ? list.filter((x) => S.isIndustry(x)).length : 0;
       const indBtn = (x) => { const on = S.isIndustry(x); return `<button class="btn ghost xs ind-btn ${on ? 'on' : ''}" data-act="roster-ind" data-key="${h(x.key)}" title="${on ? '위탁학생 표시를 지웁니다' : '위탁 교육 기관에서 수업을 받는 위탁학생으로 표시합니다. 출력물에 표시되고 응시현황에서 담임 연락을 확인합니다.'}">${on ? '위탁학생 해제' : '위탁학생'}</button>`; };
@@ -206,14 +206,16 @@
         </div>
         <div class="table-wrap tall">
           <table class="tbl">
-            <thead><tr><th>반</th><th>번호</th><th>성명</th><th>수강 과목 수</th><th>고사실</th><th class="right" title="${indOn ? '위탁학생 표시 · ' : ''}별도 고사실 지정 · 학생 삭제 (삭제는 확정 전에만)">관리</th></tr></thead>
+            <thead><tr class="th-top"><th rowspan="2">반</th><th rowspan="2">번호</th><th rowspan="2">성명</th><th rowspan="2">수강 과목 수</th><th rowspan="2">고사실</th><th class="center th-group" colspan="${indOn ? 4 : 3}" title="${indOn ? '위탁학생 표시 · ' : ''}별도 고사실 지정 · 학생 삭제 (삭제는 확정 전에만)">관리</th></tr>
+              <tr class="th-sub">${indOn ? '<th class="center">위탁여부</th>' : ''}${[1, 2].map((k) => `<th class="center"><input class="th-label" data-change="roster-sp-label" data-k="${k}" value="${h(S.specialLabel(k))}" maxlength="12" title="이름을 눌러 고칠 수 있습니다 (별도 ${k}실 버튼 위 머리글)" aria-label="별도 ${k}실 머리글"></th>`).join('')}<th></th></tr></thead>
             <tbody id="roster-tbody">${shown.map((x) => `
               <tr class="${S.isIndustry(x) ? 'ind' : ''}" data-q="${h(`${x.ban} ${x.num} ${x.name}`)}">
                 <td>${h(x.ban)}</td><td>${x.num}</td>
                 <td><button class="link" data-act="roster-detail" data-key="${h(x.key)}">${h(x.name)}</button></td>
                 <td>${x.count}</td>
                 <td>${spSt[x.key] && spSt[x.key].room ? `<span class="badge sp">${h(S.specialRoom(spSt[x.key].room).name)}</span>` : x.convenience ? '<span class="badge warn">편의반</span>' : '<span class="muted">소속 반</span>'}${S.isIndustry(x) ? ' <span class="badge ind">위탁학생</span>' : ''}</td>
-                <td class="right">${indOn ? indBtn(x) : ''} ${spBtns(x)} ${locked ? '<span class="muted sm">확정됨</span>' : `
+                ${indOn ? `<td class="center">${indBtn(x)}</td>` : ''}${spBtns(x)}
+                <td class="right">${locked ? '<span class="muted sm">확정됨</span>' : `
                   ${x.convenience ? `<button class="btn ghost xs" data-act="roster-restore" data-key="${h(x.key)}">편의반 해제</button>` : ''}
                   <button class="btn ghost xs danger-text" data-act="roster-del" data-key="${h(x.key)}">삭제</button>`}
                 </td>
@@ -317,6 +319,7 @@
     },
     change: {
       'roster-q'(el) { ui.rosterQ = el.value; },
+      'roster-sp-label'(el) { S.setSpecialLabel(+el.dataset.k, el.value); },
       async 'neis-file'(el) {
         const f = el.files[0]; if (!f) return;
         await importFile(f);

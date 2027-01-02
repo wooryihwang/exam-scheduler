@@ -32,6 +32,18 @@ t('작업 공간: 자료 불러오면 학년 이름이 붙음', () => {
   assert.strictEqual(S.currentGrade(), 1);
 });
 
+t('명단 [관리] 머리글: 개별반·추가시간 기본값, 고쳐 쓰기, 비우면 기본값, 실 이름은 그대로', () => {
+  assert.strictEqual(S.specialLabel(1), '개별반');
+  assert.strictEqual(S.specialLabel(2), '추가시간');
+  S.setSpecialLabel(2, '  추가시간고사실 ');
+  assert.strictEqual(S.specialLabel(2), '추가시간고사실');
+  assert.strictEqual(S.specialRoom(2).name, '별도2실');
+  S.importJSON(S.exportJSON());                       // 저장했다 다시 열어도 남음
+  assert.strictEqual(S.specialLabel(2), '추가시간고사실');
+  S.setSpecialLabel(2, '');
+  assert.strictEqual(S.specialLabel(2), '추가시간');
+});
+
 t('학생편성 확정 → 과목·분반 생성, 확정 취소 목록', () => {
   S.confirmRoster();
   assert.ok(S.state.confirmed.roster && S.state.subjects.length > 0);

@@ -981,6 +981,9 @@
       commit();
     },
     setSpecialRoom(k, field, v) { state.special.rooms[k - 1][field] = String(v || '').trim(); commit(); },
+    /** 1단계 명단 [관리] 칸 머리글: 별도 1실·2실 버튼 위에 보이는 이름 (고쳐 쓸 수 있음, 비우면 기본값) */
+    specialLabel(k) { const r = state.special.rooms[k - 1] || {}; return r.label || (k === 1 ? '개별반' : k === 2 ? '추가시간' : `별도 ${k}실`); },
+    setSpecialLabel(k, v) { if (!state.special.rooms[k - 1]) return; state.special.rooms[k - 1].label = String(v || '').trim().slice(0, 12); commit(); },
     setSpecialStudent(key, room) {
       if (!room) delete state.special.students[key];
       else state.special.students[key] = { reason: '', extra: 0, mode: 'all', slots: {}, ...(state.special.students[key] || {}), room };
