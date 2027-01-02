@@ -628,8 +628,9 @@ body[data-grade="3"] .page { --p-accent: #9b1c1c; }
 /* 위탁학생 */
 .badge.ind { background: #fde7e7; color: #b91c1c; border: 1px solid #f5b5b5; font-weight: 800; }
 .tbl tr.ind td { background: #fff6f6; }
-.btn.ind-btn { color: #9b1c1c; }
-.btn.ind-btn.on { background: #fde7e7; border-color: #f5b5b5; }
+.btn.ind-btn { color: #b4bcc6; min-width: 5.5em; font-weight: 600; }   /* 위탁 아님: 옅은 ✕ */
+.btn.ind-btn:hover { color: #9b1c1c; }
+.btn.ind-btn.on { color: #9b1c1c; font-weight: 800; background: #fde7e7; border-color: #f5b5b5; }
 .ind-card { margin: 0 0 14px; border-color: #f5c2c2; }
 .ind-card .card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
 .ind-card .sel-badge.ok { background: #dcfce7; color: #15803d; }
@@ -1113,3 +1114,4 @@ body[data-grade="3"] .page { --gr-frame: #b91c1c; }
 .th-label { width: 7.5em; border: 1px dashed transparent; border-radius: 6px; background: transparent; font: inherit; font-weight: 700; color: var(--navy); text-align: center; padding: 2px 4px; cursor: text; }
 .th-label:hover { border-color: var(--sky-line); background: #fff; }
 .th-label:focus { outline: none; border: 1px solid var(--navy); background: #fff; }
+#roster-tbody td { white-space: nowrap; }

@@ -188,7 +188,7 @@
       const spBtns = (x) => [1, 2].map((k) => { const on = spSt[x.key] && spSt[x.key].room === k; return `<button class="btn xs sp-pre ${on ? 'on' : 'ghost'}" data-act="roster-sp" data-key="${h(x.key)}" data-room="${on ? 0 : k}" title="${on ? '별도 고사실 지정을 풉니다' : `별도 ${k}실(${h(S.specialRoom(k).name)})에서 시험을 봅니다. 자세한 설정은 8. 별도 고사실에서`}">${on ? '✓ ' : ''}별도 ${k}실</button>`; }).map((b) => `<td class="center">${b}</td>`).join('');
       const indOn = S.industryEnabled();
       const indN = indOn ? list.filter((x) => S.isIndustry(x)).length : 0;
-      const indBtn = (x) => { const on = S.isIndustry(x); return `<button class="btn ghost xs ind-btn ${on ? 'on' : ''}" data-act="roster-ind" data-key="${h(x.key)}" title="${on ? '위탁학생 표시를 지웁니다' : '위탁 교육 기관에서 수업을 받는 위탁학생으로 표시합니다. 출력물에 표시되고 응시현황에서 담임 연락을 확인합니다.'}">${on ? '위탁학생 해제' : '위탁학생'}</button>`; };
+      const indBtn = (x) => { const on = S.isIndustry(x); return `<button class="btn ghost xs ind-btn ${on ? 'on' : ''}" data-act="roster-ind" data-key="${h(x.key)}" title="${on ? '위탁학생입니다. 누르면 표시를 지웁니다' : '위탁 교육 기관에서 수업을 받는 위탁학생으로 표시합니다. 출력물에 표시되고 응시현황에서 담임 연락을 확인합니다.'}" aria-label="${on ? '위탁학생 표시 지우기' : '위탁학생으로 표시'}">${on ? '위탁학생' : '✕'}</button>`; };
       return head +
         banner(locked ? 'ok' : 'info', locked ? '학생편성현황을 확정하였습니다. <b>2. 기초정보</b>에서 고사 일자·시간과 고사실을 확인하세요.' : '미확정 상태입니다. 학생 명단을 확인한 뒤 <b>학생편성현황 확정</b>을 누르세요.') +
         `<div class="stats">
