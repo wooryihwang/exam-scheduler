@@ -1091,9 +1091,9 @@ fieldset.lock-fs[disabled] [data-act="room-resync"], fieldset.lock-fs[disabled] 
 .page.slips .slip.ticket.g2 { --p-accent: #1d5fbf; --tk-tint: #edf3fc; border: 2.6px solid #1d5fbf !important; }
 .page.slips .slip.ticket.g3 { --p-accent: #b91c1c; --tk-tint: #fdf2f2; border: 2.6px solid #b91c1c !important; }
 
-/* 모든 출력물: 학년 색 테두리 (1학년 초록, 2학년 파랑, 3학년 빨강). 종이 끝에서 5mm 안쪽, 글자 영역 밖. 수험표는 카드마다 테두리가 있어 뺌 */
+/* 모든 출력물: 학년 색 테두리 + 위쪽 굵은 선(수험표와 같은 2.2mm) (1학년 초록, 2학년 파랑, 3학년 빨강). 종이 끝에서 5mm 안쪽, 글자 영역 밖. 수험표는 카드마다 테두리가 있어 뺌 */
 .page { position: relative; }
-body[data-grade="1"] .page:not(.slips)::after, body[data-grade="2"] .page:not(.slips)::after, body[data-grade="3"] .page:not(.slips)::after { content: ""; position: absolute; inset: 5mm; border: 2.2px solid var(--gr-frame); border-radius: 3mm; pointer-events: none; }
+body[data-grade="1"] .page:not(.slips)::after, body[data-grade="2"] .page:not(.slips)::after, body[data-grade="3"] .page:not(.slips)::after { content: ""; position: absolute; inset: 5mm; border: 2.2px solid var(--gr-frame); border-top-width: 2.2mm; border-radius: 3mm; pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body[data-grade="1"] .page { --gr-frame: #15803d; }
 body[data-grade="2"] .page { --gr-frame: #1d5fbf; }
 body[data-grade="3"] .page { --gr-frame: #b91c1c; }
