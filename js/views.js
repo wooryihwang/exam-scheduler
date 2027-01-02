@@ -836,7 +836,7 @@
       }
       const distRow = `<tr class="dist"><th>응시<br>과목수</th>${dayCols.map(({ d, dist }) => `<td>${dist.error ? '<span class="bad-text">오류: 하루 5과목 초과</span>' : dist.dist.map((n, i) => (n || i === 0) ? `<button class="dist-btn ${i >= 4 ? 'hot' : ''}" data-act="tt-dist" data-d="${d}" data-n="${i}">${i}과목 <b>${n}</b></button>` : '').join('')}</td>`).join('')}</tr>`;
       return stepHead(6, '고사시간표 작성', '일차·교시별로 시험 과목을 편성합니다. 한 교시에 최대 4과목까지, 서로 수강생이 겹치지 않는 과목만 함께 편성할 수 있습니다.',
-(locked ? '' : `<button class="btn ghost" data-act="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button class="btn ghost" data-act="tt-clear">모두 지우기</button><button class="btn ${ui.ttSwap ? 'primary' : 'outline'}" data-act="tt-swap" title="두 교시 칸의 과목을 통째로 맞바꿉니다. 일차 제목 옆 ◀ ▶ 로 일차 전체를 바꿀 수도 있습니다.">${ui.ttSwap ? '✓ 맞교환 끝' : '⇄ 칸 맞교환'}</button>`) + '<button class="btn outline auto-btn" data-act="tt-auto">⚡ 자동 편성</button>' + confirmBtn(locked, '시간표 확정 취소', '시간표 확정', locked ? 'tt-unconfirm' : 'tt-confirm')) +
+(locked ? '' : `<button class="btn ghost" data-act="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button><button class="btn ghost" data-act="tt-clear">모두 지우기</button><button class="btn ${ui.ttSwap ? 'primary' : 'outline'}" data-act="tt-swap" title="두 교시 칸의 과목을 통째로 맞바꿉니다. 일차 제목 옆 ◀ ▶ 로 일차 전체를 바꿀 수도 있습니다.">${ui.ttSwap ? '✓ 맞교환 끝' : '⇄ 칸 맞교환'}</button>`) + '<button class="btn outline auto-btn" data-act="tt-auto">⚡ 자동 편성</button>' + '<button class="btn outline" data-act="tt-hwpx" title="학교교육계획서 「평가 일정」 표 모양(종류·일시·교시·시간·1~3학년)으로 한글(HWPX) 파일을 저장합니다. 같은 고사의 다른 학년 작업이 있으면 함께 넣습니다.">📄 한글(hwpx) 저장</button>' + confirmBtn(locked, '시간표 확정 취소', '시간표 확정', locked ? 'tt-unconfirm' : 'tt-confirm')) +
         banner(type, msg) +
         `<div class="tt-layout">
           <div class="table-wrap">
@@ -919,6 +919,28 @@
         if (r.over) msg.push(`(하루 ${r.perDay}과목을 넘는 경우 ${r.over}건)`);
         if (r.unplaced.length) U.alertList('일부 과목을 편성하지 못했습니다', `빈 교시가 부족하거나 함께 볼 수 있는 과목이 없습니다. 교시 수·시험 기간을 늘리거나 직접 편성하세요. ${msg.join(' ')}`, r.unplaced);
         else U.toast(`자동 편성을 마쳤습니다. ${msg.join(' ')}`, 'ok');
+      },
+      async 'tt-hwpx'() {
+        const s = st();
+        if (!C.examSlots(s.timetable).length) return U.toast('시간표에 편성한 과목이 없습니다. 과목을 먼저 편성하세요.', 'warn');
+        if (!s.confirmed.timetable && !(await U.confirm('고사시간표가 아직 확정되지 않았습니다.\n지금 편성된 그대로 한글 파일로 저장할까요?', '한글(hwpx) 저장', '저장'))) return;
+        const title = S.title(), kind = Hwpx.kindOf(title);
+        const grades = [], skipped = [];
+        for (const p of S.allProjectStates()) {
+          const g = C.val(p.state.rows[0] && p.state.rows[0].학년);
+          if (!g || g < 1 || g > 3 || grades.some((x) => x.grade === g)) continue;
+          if (!p.current) {
+            if (!C.examSlots(p.state.timetable || {}).length) continue;
+            const k = Hwpx.kindOf(p.state.title || C.examTitleFor(new Date(), g));
+            if (k.kind !== kind.kind || (k.year && kind.year && k.year !== kind.year)) { skipped.push(`${g}학년(${k.year ? k.year + ' ' : ''}${k.kind})`); continue; }
+          }
+          grades.push({ grade: g, state: p.state, current: p.current });
+        }
+        const model = Hwpx.scheduleModel({ title, grades });
+        const name = `${kind.year ? kind.year + '_' : ''}${kind.kind}_평가일정.hwpx`.replace(/\s+/g, '_').replace(/[\\/:*?"<>|]/g, '');
+        await U.download(name, new Blob([Hwpx.build(model)], { type: 'application/hwp+zip' }), 'application/hwp+zip');
+        const inc = model.grades, miss = [1, 2, 3].filter((g) => !inc.includes(g));
+        U.toast(`${inc.join('·')}학년 평가 일정을 한글 파일(${name})로 저장하였습니다.` + (miss.length ? ` ${miss.join('·')}학년 칸은 비어 있습니다(그 학년 시간표 작업이 없음).` : '') + (skipped.length ? ` 다른 고사라 뺀 작업: ${skipped.join(', ')}` : ''), 'ok');
       },
       async 'tt-clear'() { if (await U.confirm('편성한 시간표를 모두 지울까요?')) S.ttClear(); },
       'tt-dist'(el) {

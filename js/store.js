@@ -346,6 +346,12 @@
     /** 다른 작업 공간에 학생 자료가 있는가 / 학생편성현황이 확정되었는가 (저장된 것을 읽어 봄) */
     projectHasRows(id) { const x = id === index.current ? state : readJSON(pKey(id)); return !!(x && x.rows && x.rows.length); },
     projectConfirmedRoster(id) { const x = id === index.current ? state : readJSON(pKey(id)); return !!(x && x.confirmed && x.confirmed.roster); },
+    /** 모든 작업 공간의 저장 자료 (학생 자료가 있는 것만, 지금 작업이 맨 앞) — 한글 평가 일정표처럼 여러 학년을 한데 모을 때 */
+    allProjectStates() {
+      const out = [{ id: index.current, name: (S.currentProject() || {}).name || '', current: true, state }];
+      for (const p of index.list) { if (p.id === index.current) continue; const x = readJSON(pKey(p.id)); if (x && x.rows && x.rows.length) out.push({ id: p.id, name: p.name, current: false, state: x }); }
+      return out.filter((x) => x.state && x.state.rows && x.state.rows.length);
+    },
     projectOfGrade(g) {
       return index.list.find((p) => p.name === `${g}학년`) || index.list.find((p) => C.val(p.name) === g && /학년/.test(p.name));
     },
